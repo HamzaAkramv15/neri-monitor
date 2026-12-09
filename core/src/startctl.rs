@@ -17,7 +17,7 @@ pub enum Plan {
 }
 
 /// units the session cannot do without, even in the user's own manager
-const NEEDED: &[&str] = &["dbus", "pipewire", "wireplumber", "xdg-desktop-portal", "xdg-document-portal", "nemo-shell", "niri", "gnome-keyring", "polkit", "at-spi", "systemd", "graphical-session", "dconf"];
+const NEEDED: &[&str] = &["dbus", "pipewire", "wireplumber", "xdg-desktop-portal", "xdg-document-portal", "neri-shell", "niri", "gnome-keyring", "polkit", "at-spi", "systemd", "graphical-session", "dconf"];
 
 pub fn valid_unit_name(n: &str) -> bool {
     !n.is_empty() && n.len() < 200 && n.ends_with(".service") && n.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@' | ':' | '\\')) && !n.starts_with('-')
@@ -136,8 +136,8 @@ mod tests {
         assert_eq!(plan(&svc), Plan::UserUnit("syncthing.service".into()));
         let needed = item("Your login (user service)", "pipewire.service", "pipewire.service", true);
         assert!(matches!(plan(&needed), Plan::No(_)), "the session needs it");
-        let nemo = item("Your login (user service)", "nemo-shell.service", "nemo-shell.service", true);
-        assert!(matches!(plan(&nemo), Plan::No(_)));
+        let neri = item("Your login (user service)", "neri-shell.service", "neri-shell.service", true);
+        assert!(matches!(plan(&neri), Plan::No(_)));
     }
 
     #[test]
@@ -174,7 +174,7 @@ mod tests {
         let home = std::env::var("HOME").unwrap_or_default();
         let dir = std::path::PathBuf::from(&home).join(".config/autostart");
         // a real file in the real autostart folder would touch the person's setup: use a copy of the logic on a temp file by calling apply on a Plan for it
-        let tmp = std::env::temp_dir().join(format!("nemo-startctl-{}.desktop", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("neri-startctl-{}.desktop", std::process::id()));
         std::fs::write(&tmp, "[Desktop Entry]\nName=T\nExec=t\n").unwrap();
         let p = Plan::Autostart(tmp.to_string_lossy().into_owned());
         apply(&p, true).unwrap();

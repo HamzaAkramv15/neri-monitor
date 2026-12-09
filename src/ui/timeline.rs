@@ -4,8 +4,8 @@
 use std::collections::VecDeque;
 
 use eframe::egui::{RichText, Ui};
-use nemo_monitor_core::metric::{fmt, now_ms, Unit};
-use nemo_monitor_core::store::Point;
+use neri_monitor_core::metric::{fmt, now_ms, Unit};
+use neri_monitor_core::store::Point;
 
 use super::Env;
 use crate::i18n::tr;
@@ -22,8 +22,8 @@ pub struct TimelineState {
 
 /// (id, label, unit) of what can be charted, for the readings this computer has
 /// the older samples file (one reading a minute) as chart points, for the readings it has: the same things the recorded history charts, plus what only it has
-pub fn legacy_points(samples: &[nemo_monitor_core::history::Sample], id: &str) -> Vec<Point> {
-    let f: fn(&nemo_monitor_core::history::Sample) -> Option<f32> = match id {
+pub fn legacy_points(samples: &[neri_monitor_core::history::Sample], id: &str) -> Vec<Point> {
+    let f: fn(&neri_monitor_core::history::Sample) -> Option<f32> = match id {
         "cpu.load1" => |s| Some(s.load1),
         "mem.used_pct" => |s| Some(s.mem),
         "mem.psi.some.avg10" => |s| if s.psi >= 0.0 { Some(s.psi) } else { None },
@@ -47,7 +47,7 @@ pub fn merged(store_pts: Vec<Point>, legacy: Vec<Point>, from: i64, to: i64) -> 
     (all, n_store, n_old)
 }
 
-pub fn choices(env: &Env, samples: &[nemo_monitor_core::history::Sample]) -> Vec<(String, String, Unit)> {
+pub fn choices(env: &Env, samples: &[neri_monitor_core::history::Sample]) -> Vec<(String, String, Unit)> {
     let mut v: Vec<(String, String, Unit)> = vec![];
     let has = |id: &str| env.latest.iter().any(|m| m.id == id && m.is_ok());
     for (id, label, unit) in [("cpu.load1", "Load", Unit::Count), ("mem.used_pct", "Memory in use", Unit::Percent), ("mem.psi.some.avg10", "Waiting for memory", Unit::Percent), ("swap.used_pct", "Swap in use", Unit::Percent), ("cpu.freq.mhz", "Processor speed", Unit::Megahertz), ("bat.power_w", "Power drawn", Unit::Watt), ("bat.percent", "Battery charge", Unit::Percent)] {
@@ -55,7 +55,7 @@ pub fn choices(env: &Env, samples: &[nemo_monitor_core::history::Sample]) -> Vec
             v.push((id.into(), label.into(), unit));
         }
     }
-    if let Some(m) = nemo_monitor_core::collect::sensors::cpu_package(&env.latest) {
+    if let Some(m) = neri_monitor_core::collect::sensors::cpu_package(&env.latest) {
         v.push((m.id.clone(), "Processor temperature".into(), Unit::Celsius));
     }
     for m in env.latest.iter().filter(|m| m.is_ok() && m.id.starts_with("disk.") && m.id.ends_with(".util_pct")) {
@@ -107,11 +107,11 @@ pub fn resample(p: &[Point], from: i64, to: i64, n: usize) -> VecDeque<f32> {
 }
 
 fn when(ms: i64) -> String {
-    let tm = nemo_px::time::local_tm(ms / 1000);
+    let tm = neri_px::time::local_tm(ms / 1000);
     format!("{:04}-{:02}-{:02} {:02}:{:02}", tm.year, tm.mon, tm.day, tm.hour, tm.min)
 }
 
-pub fn show(ui: &mut Ui, env: &Env, samples: &[nemo_monitor_core::history::Sample], st: &mut TimelineState, level: crate::level::Level) {
+pub fn show(ui: &mut Ui, env: &Env, samples: &[neri_monitor_core::history::Sample], st: &mut TimelineState, level: crate::level::Level) {
     use crate::level::Level;
     let Some(store) = env.store.clone() else { return dim(ui, "Starting…") };
     let mut ch = choices(env, samples);
@@ -169,7 +169,7 @@ pub fn show(ui: &mut Ui, env: &Env, samples: &[nemo_monitor_core::history::Sampl
             let (lo, hi) = (pts.iter().map(|p| p.min).fold(f64::MAX, f64::min), pts.iter().map(|p| p.max).fold(f64::MIN, f64::max));
             let avg = pts.iter().map(|p| p.avg).sum::<f64>() / pts.len() as f64;
             // the highest point, and who was busy then (from the per-program readings the recorder writes)
-            if let Some(pk) = store.lock().ok().and_then(|g| nemo_monitor_core::peak::find(&g, &id, now - span, now)) {
+            if let Some(pk) = store.lock().ok().and_then(|g| neri_monitor_core::peak::find(&g, &id, now - span, now)) {
                 ui.add_space(S1);
                 ui.add(eframe::egui::Label::new(RichText::new(crate::i18n::trf("Highest at {}: {}.", &[&when(pk.at_ms), &fmt(pk.value, unit)])).strong()).wrap());
                 if pk.by_cpu.is_empty() && pk.by_mem.is_empty() {
@@ -180,7 +180,7 @@ pub fn show(ui: &mut Ui, env: &Env, samples: &[nemo_monitor_core::history::Sampl
                         ui.add(eframe::egui::Label::new(format!("{} {}", tr("Busiest then:"), l.join(", "))).wrap());
                     }
                     if !pk.by_mem.is_empty() {
-                        let l: Vec<String> = pk.by_mem.iter().map(|(n, v)| format!("{n} {}", nemo_monitor_core::metric::bytes(*v))).collect();
+                        let l: Vec<String> = pk.by_mem.iter().map(|(n, v)| format!("{n} {}", neri_monitor_core::metric::bytes(*v))).collect();
                         ui.add(eframe::egui::Label::new(format!("{} {}", tr("Most memory then:"), l.join(", "))).wrap());
                     }
                 }
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn older_samples_fill_only_the_time_before_the_first_recorded_reading() {
-        let smp = |ts: u64, cpu: f32| nemo_monitor_core::history::Sample { ts, cpu, mem: 50.0, load1: 1.0, psi: -1.0, ..Default::default() };
+        let smp = |ts: u64, cpu: f32| neri_monitor_core::history::Sample { ts, cpu, mem: 50.0, load1: 1.0, psi: -1.0, ..Default::default() };
         let old = legacy_points(&[smp(100, 5.0), smp(160, 6.0), smp(400, 7.0)], "legacy.cpu");
         assert_eq!(old.len(), 3);
         let rec = vec![p(300_000, 9.0)];
@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn the_choices_follow_the_readings_the_machine_has() {
-        use nemo_monitor_core::metric::Metric;
+        use neri_monitor_core::metric::Metric;
         let mut env = Env::default();
         assert!(choices(&env, &[]).is_empty());
         env.latest = vec![Metric::ok("cpu.load1", "l", 1.0, Unit::Count, "t", 1), Metric::ok("temp.coretemp.package_id_0", "t", 50.0, Unit::Celsius, "t", 1), Metric::ok("disk.nvme0n1.util_pct", "d", 2.0, Unit::Percent, "t", 1), Metric::gone("bat.power_w", "b", Unit::Watt, "t", "x", 1)];

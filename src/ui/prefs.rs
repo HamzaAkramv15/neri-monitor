@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 
 use eframe::egui::{RichText, Ui};
-use nemo_monitor_core::prefs::{self, Prefs};
+use neri_monitor_core::prefs::{self, Prefs};
 
 use super::Env;
 use crate::theme::*;
@@ -73,7 +73,7 @@ pub fn show(ui: &mut Ui, env: &Env, s: &mut PrefsState, level: crate::level::Lev
         ui.horizontal(|ui| {
             ui.add(eframe::egui::TextEdit::singleline(&mut s.host_edit).hint_text(crate::i18n::tr("for example 1.1.1.1")).desired_width(220.0));
             if small_btn(ui, "Apply").clicked() {
-                let ok = nemo_monitor_core::prefs::parse(&format!("{{\"pingHost\":{}}}", serde_json::to_string(&s.host_edit).unwrap_or_default())).ping_host;
+                let ok = neri_monitor_core::prefs::parse(&format!("{{\"pingHost\":{}}}", serde_json::to_string(&s.host_edit).unwrap_or_default())).ping_host;
                 if ok == s.host_edit.trim() {
                     s.prefs.ping_host = ok;
                     s.save();
@@ -94,13 +94,13 @@ pub fn show(ui: &mut Ui, env: &Env, s: &mut PrefsState, level: crate::level::Lev
                 kv(ui, "events kept", &events.to_string());
                 if level == Level::Advanced {
                     kv(ui, "last pass took", &format!("{} ms", env.last_tick_ms));
-                    kv(ui, "settings file", &nemo_monitor_core::prefs::path().display().to_string());
+                    kv(ui, "settings file", &neri_monitor_core::prefs::path().display().to_string());
                 }
-                kv(ui, "file", &if env.recording { nemo_monitor_core::store::default_path().display().to_string() } else { "none (memory only)".into() });
+                kv(ui, "file", &if env.recording { neri_monitor_core::store::default_path().display().to_string() } else { "none (memory only)".into() });
                 ui.horizontal(|ui| {
                     if btn(ui, "Export readings as CSV").clicked() {
-                        let now = nemo_monitor_core::metric::now_ms() as i64;
-                        let out = nemo_px::paths::home().join(format!("nemo-monitor-{}.csv", now / 1000));
+                        let now = neri_monitor_core::metric::now_ms() as i64;
+                        let out = neri_px::paths::home().join(format!("neri-monitor-{}.csv", now / 1000));
                         match st.lock().map(|g| g.export_csv("", 0, now)) {
                             Ok(Ok(csv)) => {
                                 s.msg = Some(match std::fs::write(&out, csv) {
@@ -121,7 +121,7 @@ pub fn show(ui: &mut Ui, env: &Env, s: &mut PrefsState, level: crate::level::Lev
                         dim(ui, "This cannot be undone. The settings stay.");
                         ui.horizontal(|ui| {
                             if danger(ui, "Erase").clicked() {
-                                nemo_monitor_core::changes::forget();
+                                neri_monitor_core::changes::forget();
                                 s.msg = Some(match st.lock().map(|mut g| g.forget()) {
                                     Ok(Ok(())) => "The history is empty.".into(),
                                     _ => "Could not erase the history.".into(),

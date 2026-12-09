@@ -6,7 +6,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke};
 
-// Nemo palette: read from the desktop's own style files (~/.config/nemo/style.json), so the monitor follows the palette, the light/dark choice and the
+// Neri palette: read from the desktop's own style files (~/.config/neri/style.json), so the monitor follows the palette, the light/dark choice and the
 // corner style the user picked. The names stay the ones the screens already use, as functions.
 use std::sync::RwLock;
 
@@ -39,14 +39,14 @@ struct Palette {
     radius: u8,
 }
 
-fn rgb(c: nemo_px::gfx::C) -> Color32 {
+fn rgb(c: neri_px::gfx::C) -> Color32 {
     Color32::from_rgb((c.0 >> 16) as u8, (c.0 >> 8) as u8, c.0 as u8)
 }
 
-/// Nemo palette → the monitor's roles; surfaces are made opaque, status colours stay distinct from the accent
-fn palette_from(look: &nemo_px::look::Look) -> Palette {
+/// Neri palette → the monitor's roles; surfaces are made opaque, status colours stay distinct from the accent
+fn palette_from(look: &neri_px::look::Look) -> Palette {
     let t = &look.theme;
-    let mix = |a: nemo_px::gfx::C, b: nemo_px::gfx::C, k: f32| rgb(a.alpha(1.0).lerp(b.alpha(1.0), k));
+    let mix = |a: neri_px::gfx::C, b: neri_px::gfx::C, k: f32| rgb(a.alpha(1.0).lerp(b.alpha(1.0), k));
     Palette {
         bg: rgb(t.bg.alpha(1.0)),
         sidebar: rgb(t.panel.alpha(1.0)),
@@ -70,8 +70,8 @@ fn palette_from(look: &nemo_px::look::Look) -> Palette {
         shade: Color32::from_rgba_unmultiplied((t.shade.0 >> 16) as u8, (t.shade.0 >> 8) as u8, t.shade.0 as u8, (t.shade.0 >> 24) as u8),
         glass: t.glass.max(0.86).min(1.0),
         light: t.light,
-        radius: match nemo_px::style::current().corners {
-            nemo_px::style::Corners::Round => nemo_px::style::current().radius.min(10),
+        radius: match neri_px::style::current().corners {
+            neri_px::style::Corners::Round => neri_px::style::current().radius.min(10),
             _ => 0,
         },
     }
@@ -91,11 +91,11 @@ fn pal() -> Palette {
 
 /// read the desktop's style files again (also when the palette changed while the monitor was open)
 pub fn reload() {
-    // NEMO_MONITOR_THEME=light|dark forces a theme (for testing); otherwise the desktop's own
-    let forced = std::env::var("NEMO_MONITOR_THEME").ok().map(|t| t == "light");
-    let look = nemo_px::look::Look::load_mode("monitor", forced);
-    // the language of the desktop (NEMO_MONITOR_LANG overrides it, for testing)
-    crate::i18n::set(&std::env::var("NEMO_MONITOR_LANG").unwrap_or_else(|_| look.lang.clone()));
+    // NERI_MONITOR_THEME=light|dark forces a theme (for testing); otherwise the desktop's own
+    let forced = std::env::var("NERI_MONITOR_THEME").ok().map(|t| t == "light");
+    let look = neri_px::look::Look::load_mode("monitor", forced);
+    // the language of the desktop (NERI_MONITOR_LANG overrides it, for testing)
+    crate::i18n::set(&std::env::var("NERI_MONITOR_LANG").unwrap_or_else(|_| look.lang.clone()));
     if let Ok(mut g) = PAL.write() {
         *g = Some(palette_from(&look));
     }
@@ -164,7 +164,7 @@ pub fn apply(ctx: &egui::Context) {
     ctx.options_mut(|o| o.theme_preference = if light { egui::ThemePreference::Light } else { egui::ThemePreference::Dark });
     ctx.set_theme(if light { egui::Theme::Light } else { egui::Theme::Dark });
 
-    // Fonts of the Nemo desktop: Noto Sans for reading, Tiny5 (the pixel face) for headings; the system's own faces only as a fallback for scripts we do not ship
+    // Fonts of the Neri desktop: Noto Sans for reading, Tiny5 (the pixel face) for headings; the system's own faces only as a fallback for scripts we do not ship
     let mut fonts = FontDefinitions::default();
     let mut add = |key: &str, bytes: &'static [u8]| {
         fonts.font_data.insert(key.into(), std::sync::Arc::new(FontData::from_static(bytes)));

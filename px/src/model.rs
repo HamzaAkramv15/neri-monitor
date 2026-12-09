@@ -4,14 +4,14 @@
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use nemo_monitor_core::data::{self, SharedRef, Slow, Snapshot};
-use nemo_monitor_core::diagnostics::{self, Check, Thresholds};
-use nemo_monitor_core::hub::{self, HubRef};
-use nemo_monitor_core::investigate::Answer;
-use nemo_monitor_core::nemo::Fetched;
-use nemo_monitor_core::state::History;
-use nemo_px::gfx::R;
-use nemo_px::ui::Cur;
+use neri_monitor_core::data::{self, SharedRef, Slow, Snapshot};
+use neri_monitor_core::diagnostics::{self, Check, Thresholds};
+use neri_monitor_core::hub::{self, HubRef};
+use neri_monitor_core::investigate::Answer;
+use neri_monitor_core::neri::Fetched;
+use neri_monitor_core::state::History;
+use neri_px::gfx::R;
+use neri_px::ui::Cur;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
@@ -24,12 +24,12 @@ pub enum Act {
     Ask(usize),
 }
 
-impl nemo_px::ui::Action for Act {
+impl neri_px::ui::Action for Act {
     fn block() -> Self {
         Act::Block
     }
 }
-pub type Ui<'a, 'b> = nemo_px::ui::Ui<'a, 'b, Act>;
+pub type Ui<'a, 'b> = neri_px::ui::Ui<'a, 'b, Act>;
 
 pub enum Fx {
     Close,
@@ -58,7 +58,7 @@ pub const TABS: &[(&str, &str)] = &[
 pub const SIDEBAR: i32 = 188;
 
 pub struct M {
-    pub look: nemo_px::look::Look,
+    pub look: neri_px::look::Look,
     pub w: i32,
     pub h: i32,
     pub tab: usize,
@@ -75,7 +75,7 @@ pub struct M {
     pub health_rx: Option<std::sync::mpsc::Receiver<Fetched>>,
     pub health_at: Option<Instant>,
     pub seen_seq: u64,
-    pub prefs: nemo_monitor_core::prefs::Prefs,
+    pub prefs: neri_monitor_core::prefs::Prefs,
     pub record_flag: Arc<std::sync::atomic::AtomicBool>,
     pub sel: Option<usize>,
     pub confirm: bool,
@@ -88,13 +88,13 @@ pub struct M {
 }
 
 impl M {
-    pub fn new(look: nemo_px::look::Look, repaint: Option<Arc<dyn Fn() + Send + Sync>>) -> M {
+    pub fn new(look: neri_px::look::Look, repaint: Option<Arc<dyn Fn() + Send + Sync>>) -> M {
         let shared: SharedRef = Arc::new(Mutex::new(data::Shared::default()));
         data::spawn(shared.clone(), repaint.clone());
-        let prefs = nemo_monitor_core::prefs::load();
+        let prefs = neri_monitor_core::prefs::load();
         let flag = Arc::new(std::sync::atomic::AtomicBool::new(prefs.record));
         let hub: HubRef = Default::default();
-        hub::spawn(hub.clone(), hub::Options { fs: nemo_monitor_core::metric::Fs::real(), path: nemo_monitor_core::store::default_path(), record: flag.clone(), every_ms: 5000, keep_days: prefs.keep_days }, repaint);
+        hub::spawn(hub.clone(), hub::Options { fs: neri_monitor_core::metric::Fs::real(), path: neri_monitor_core::store::default_path(), record: flag.clone(), every_ms: 5000, keep_days: prefs.keep_days }, repaint);
         M {
             look,
             w: 1100,
@@ -127,14 +127,14 @@ impl M {
     }
 
     /// a model for the offscreen pictures: no threads, a readings fixture is put in by the caller
-    pub fn bare(look: nemo_px::look::Look) -> M {
+    pub fn bare(look: neri_px::look::Look) -> M {
         let mut m = M::new(look, None);
         m.prefs.record = false;
         m
     }
 
     pub fn title(&self) -> String {
-        format!("Nemo Monitor · {}", TABS[self.tab].0)
+        format!("Neri Monitor · {}", TABS[self.tab].0)
     }
 
     pub fn toast(&mut self, s: impl Into<String>) {
@@ -188,7 +188,7 @@ impl M {
         if self.health_rx.is_none() && self.health_at.map(|t| t.elapsed().as_secs() >= 60).unwrap_or(true) {
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
-                let _ = tx.send(nemo_monitor_core::nemo::fetch());
+                let _ = tx.send(neri_monitor_core::neri::fetch());
             });
             self.health_rx = Some(rx);
             self.health_at = Some(Instant::now());
@@ -236,7 +236,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
     let side = R::new(0, 0, SIDEBAR, h);
     ui.cv.fill(side, t.panel.alpha(0.96));
     ui.cv.fill(R::new(SIDEBAR - 1, 0, 1, h), t.border);
-    ui.text_in(nemo_px::font::px(24), R::new(14, 10, SIDEBAR - 20, 30), "Monitor", t.text_hi);
+    ui.text_in(neri_px::font::px(24), R::new(14, 10, SIDEBAR - 20, 30), "Monitor", t.text_hi);
     let row_h = ((h - 150) / TABS.len() as i32).clamp(22, 30);
     for (i, (name, icon)) in TABS.iter().enumerate() {
         let r = R::new(0, 48 + i as i32 * row_h, SIDEBAR - 1, row_h);
@@ -284,7 +284,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
     if let Some((s, _)) = &m.toast {
         let tw = ui.w(crate::kit::BODY, s) + 28;
         let r = R::new(SIDEBAR + (w - SIDEBAR - tw) / 2, h - 48, tw, 30);
-        ui.cv.pxbox(r, &nemo_px::gfx::BoxStyle::new(t.surface_hi, t.red).shadow(3));
+        ui.cv.pxbox(r, &neri_px::gfx::BoxStyle::new(t.surface_hi, t.red).shadow(3));
         ui.text_center(crate::kit::BODY, r, s, t.text_hi);
     }
 }

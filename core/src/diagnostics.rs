@@ -553,7 +553,7 @@ pub fn run(s: &Snapshot, slow: &Slow, h: &History, th: &Thresholds) -> Vec<Check
     c.tab = Some(Tab::Startup);
     out.push(c);
 
-    // services in the failed state: found by the monitor itself, so the Check-up is right on a desktop that has no Nemo checks of its own
+    // services in the failed state: found by the monitor itself, so the Check-up is right on a desktop that has no Neri checks of its own
     let n_failed = slow.failed.len();
     let sev = if n_failed == 0 { Sev::Good } else { Sev::Note };
     let mut c = Check::new("services", Cat::System, sev, if n_failed == 0 { "No service has failed" } else { "Some services have failed" });

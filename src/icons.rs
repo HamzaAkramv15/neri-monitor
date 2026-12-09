@@ -3,7 +3,7 @@
 
 use eframe::egui::{vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
-pub use nemo_monitor_core::icon::Icon;
+pub use neri_monitor_core::icon::Icon;
 
 /// the desktop's own 7x7 pixel icon for a screen's icon, when it has one (the others stay drawn as lines)
 fn pixel_name(icon: Icon) -> Option<&'static str> {
@@ -28,7 +28,7 @@ fn pixel_name(icon: Icon) -> Option<&'static str> {
 }
 
 fn pixel(p: &Painter, rect: Rect, name: &str, color: Color32) -> bool {
-    let Some(rows) = nemo_px::gfx::icon7(name) else { return false };
+    let Some(rows) = neri_px::gfx::icon7(name) else { return false };
     let cell = (rect.width().min(rect.height()) / 7.0).floor().max(2.0);
     let origin = Rect::from_center_size(rect.center(), vec2(cell * 7.0, cell * 7.0)).min;
     let origin = Pos2::new(origin.x.round(), origin.y.round());

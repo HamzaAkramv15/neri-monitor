@@ -96,5 +96,5 @@ The recorder test requires an average pass under 25 ms (it measures well under t
 - About 50 labels per language are untranslated: numbers, identifiers, file names, and a few raw technical sentences in the advanced Storage and Memory cards.
 - No keyboard navigation inside tables (arrow keys on rows) and no screen-reader pass of the new widgets.
 - The `px/` experiment is not used and not maintained.
-- `nemo-px` is still pinned at 3.2.2 for the window.
+- `neri-px` is still pinned at 3.2.2 for the window.
 - Nothing was released; the pictures were produced with demo-mode names.

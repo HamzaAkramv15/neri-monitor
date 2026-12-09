@@ -226,7 +226,7 @@ fn memory(ui: &mut Ui, c: &Ctx, st: &PerfState) {
 
 fn power(ui: &mut Ui, c: &Ctx) {
     use crate::i18n::tr;
-    use nemo_monitor_core::metric::State;
+    use neri_monitor_core::metric::State;
     let level = c.level;
     let all = &c.env.latest;
     let get = |id: &str| all.iter().find(|m| m.id == id);
@@ -309,17 +309,17 @@ fn power(ui: &mut Ui, c: &Ctx) {
     // ---- heat
     card(ui, |ui| {
         title(ui, level.pick("Heat", "Temperatures and cooling", "Thermal state"));
-        let pkg = nemo_monitor_core::collect::sensors::cpu_package(all).and_then(|m| m.value);
+        let pkg = neri_monitor_core::collect::sensors::cpu_package(all).and_then(|m| m.value);
         if let Some(t) = pkg {
             let col = if t >= 90.0 { c_bad() } else if t >= 80.0 { c_warn() } else { c_good() };
             ui.horizontal_wrapped(|ui| {
                 stat(ui, &tr(level.pick("Processor", "Processor temperature", "CPU package")), &format!("{t:.0} °C"), col);
-                if let Some(s) = nemo_monitor_core::collect::sensors::hottest(all) {
+                if let Some(s) = neri_monitor_core::collect::sensors::hottest(all) {
                     if level != Level::Beginner {
                         stat(ui, &tr("Hottest sensor"), &format!("{:.0} °C", s.value.unwrap_or(0.0)), c_text());
                     }
                 }
-                if let Some(rpm) = all.iter().find(|m| m.is_ok() && m.unit == nemo_monitor_core::metric::Unit::Rpm) {
+                if let Some(rpm) = all.iter().find(|m| m.is_ok() && m.unit == neri_monitor_core::metric::Unit::Rpm) {
                     stat(ui, &tr("Fan"), &rpm.shown(), c_text());
                 }
             });
@@ -356,7 +356,7 @@ fn power(ui: &mut Ui, c: &Ctx) {
     });
     // ---- every temperature the machine gives (technical and advanced)
     if level != Level::Beginner {
-        let temps: Vec<&nemo_monitor_core::metric::Metric> = all.iter().filter(|m| m.is_ok() && m.unit == nemo_monitor_core::metric::Unit::Celsius).collect();
+        let temps: Vec<&neri_monitor_core::metric::Metric> = all.iter().filter(|m| m.is_ok() && m.unit == neri_monitor_core::metric::Unit::Celsius).collect();
         if !temps.is_empty() {
             ui.add_space(10.0);
             card(ui, |ui| {

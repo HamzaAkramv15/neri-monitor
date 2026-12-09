@@ -99,7 +99,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut DiagState, goto: &mut Goto) {
     }
     ui.add_space(S3);
     changes_card(ui, c, goto);
-    // the Nemo desktop's own findings: after the computer's, as a separate card, only on a Nemo desktop
+    // the Neri desktop's own findings: after the computer's, as a separate card, only on a Neri desktop
     ui.add_space(S3);
     super::overview::desktop_card(ui, c, goto);
 }
@@ -263,7 +263,7 @@ fn tile(ui: &mut Ui, c: &Ctx, st: &mut DiagState, cat: Cat) {
 
 /// "What changed since yesterday?": apps and services that start with the computer, services that failed or recovered, and how memory behaved
 fn changes_card(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
-    use nemo_monitor_core::changes::Change;
+    use neri_monitor_core::changes::Change;
     let v = c.changes;
     card(ui, |ui| {
         section(ui, crate::icons::Icon::History, &crate::i18n::tr("What changed since yesterday?"));

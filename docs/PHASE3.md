@@ -1,6 +1,6 @@
 # Phase 3: consistency and product quality
 
-What this round changed, how each change was checked, and what is still only checked in code or on fixtures. "Driven" means the real window was clicked by the scripted driver (`NEMO_MONITOR_SCRIPT`) in a nested session, never on the live desktop. "Unit" means an automated test.
+What this round changed, how each change was checked, and what is still only checked in code or on fixtures. "Driven" means the real window was clicked by the scripted driver (`NERI_MONITOR_SCRIPT`) in a nested session, never on the live desktop. "Unit" means an automated test.
 
 | Finding | What changed | Checked by |
 |---|---|---|
@@ -14,7 +14,7 @@ What this round changed, how each change was checked, and what is still only che
 | Level forgotten at restart | Saved in the settings file; the settings page no longer overwrites it | Unit (settings round trip); not driven across a real restart |
 | Mixed words for load | One scale everywhere: resting, light, moderate, heavy | Driven |
 | Swap shown as evidence | Shown only next to real waiting for memory | Unit (existing investigation tests) |
-| Overview | Nemo desktop findings are a separate card below the verdict, only when a Nemo shell is running, in plain words (first sentence only for beginners); Technical and Advanced get key readings | Driven (three levels) |
+| Overview | Neri desktop findings are a separate card below the verdict, only when a Neri shell is running, in plain words (first sentence only for beginners); Technical and Advanced get key readings | Driven (three levels) |
 | Light theme | Row colours follow the theme; checked on Processes, Check-up, Overview with the panel | Driven (screenshots reviewed by eye) |
 | Accessibility | Chips, toggles, headers, rows and sidebar entries have names and selected state; focus ring; keys | Unit (the accessibility tree egui exports). **Not** tested through the real AT-SPI bus or a screen reader: the nested session has no accessibility bus and a private one could not be set up safely here |
 | Idle CPU | 4.0 % → 1.4 % of one core on the Overview (same conditions, old and new binary side by side). Causes: sysinfo's thread pool woke 20 threads each second, and it read the stat files of every thread of every program (about two thousand reads a second) for rows that were then thrown away | Measured in a nested session, 45–60 s each, three pages; Unit (programs that start and end are still tracked) |

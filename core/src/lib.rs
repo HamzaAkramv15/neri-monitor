@@ -1,6 +1,6 @@
-//! Nemo Monitor's core: everything that is not a window. The collectors read the machine, the history keeps what they read, the diagnostics and the
-//! explanations say what it means, `nemo` asks the desktop about its own health. The app (a separate crate) only draws this.
-//! Nothing in here may depend on a UI crate: `cargo tree -p nemo-monitor-core` shows no egui, and a test checks it.
+//! Neri Monitor's core: everything that is not a window. The collectors read the machine, the history keeps what they read, the diagnostics and the
+//! explanations say what it means, `neri` asks the desktop about its own health. The app (a separate crate) only draws this.
+//! Nothing in here may depend on a UI crate: `cargo tree -p neri-monitor-core` shows no egui, and a test checks it.
 
 pub mod anomaly;
 pub mod changes;
@@ -21,7 +21,7 @@ pub mod level;
 pub mod memstate;
 pub mod metric;
 pub mod linux;
-pub mod nemo;
+pub mod neri;
 pub mod peak;
 pub mod prefs;
 pub mod procact;

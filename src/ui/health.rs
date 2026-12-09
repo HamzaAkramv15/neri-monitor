@@ -1,5 +1,5 @@
-//! Health: how the desktop is doing, as the desktop itself says it (`nemo-shell health | doctor | resilience --json`). What is wrong and why and
-//! what to do; the checks of `nemo doctor` as checklists; how the shell has been holding up (exits, panics, safe mode, config snapshots with a
+//! Health: how the desktop is doing, as the desktop itself says it (`neri-shell health | doctor | resilience --json`). What is wrong and why and
+//! what to do; the checks of `neri doctor` as checklists; how the shell has been holding up (exits, panics, safe mode, config snapshots with a
 //! guarded restore); and one button that makes the problem report. Nothing here evaluates anything: it asks the shell and shows the answer, and says
 //! plainly when it could not ask.
 
@@ -11,7 +11,7 @@ use eframe::egui::{self, vec2, RichText, Ui};
 
 use crate::diagnostics::Sev;
 use crate::icons::Icon;
-use crate::nemo::{self, Fetched, Problem, Sev as HSev, St};
+use crate::neri::{self, Fetched, Problem, Sev as HSev, St};
 use crate::theme::*;
 use crate::widgets::*;
 
@@ -49,12 +49,12 @@ fn when(t: u64) -> String {
     if t == 0 {
         return "—".into();
     }
-    let tm = nemo_px::time::local_tm(t as i64);
+    let tm = neri_px::time::local_tm(t as i64);
     format!("{:04}-{:02}-{:02} {:02}:{:02}", tm.year, tm.mon, tm.day, tm.hour, tm.min)
 }
 
 fn snooze_file() -> std::path::PathBuf {
-    nemo_px::paths::home().join(".local/state/nemo-monitor/health-snooze.json")
+    neri_px::paths::home().join(".local/state/neri-monitor/health-snooze.json")
 }
 
 pub fn sev(s: HSev) -> Sev {
@@ -81,7 +81,7 @@ pub fn headline(f: Option<&Fetched>, hidden: usize) -> (Sev, String) {
         Err(p) => (Sev::Note, p.say()),
         Ok(h) => {
             let shown = h.findings.len().saturating_sub(hidden);
-            match (nemo::worst(h), shown) {
+            match (neri::worst(h), shown) {
                 (None, _) | (_, 0) if h.findings.is_empty() => (Sev::Good, "Everything is fine: the desktop has nothing to report.".into()),
                 (_, 0) => (Sev::Good, format!("Nothing new: {hidden} snoozed.")),
                 (w, n) => {
@@ -146,7 +146,7 @@ impl HealthState {
             let (tx, rx) = mpsc::channel();
             let c = ctx.clone();
             std::thread::spawn(move || {
-                let _ = tx.send(nemo::fetch());
+                let _ = tx.send(neri::fetch());
                 c.request_repaint();
             });
             self.rx = Some(rx);
@@ -167,14 +167,14 @@ impl HealthState {
 }
 
 /// the doctor's own rows (what is wrong, in its words) that belong to a finding: the section whose title shares a word with it, only the rows that are not fine
-fn doctor_rows<'a>(f: &'a Fetched, fi: &nemo::Finding) -> Vec<&'a nemo::Row> {
+fn doctor_rows<'a>(f: &'a Fetched, fi: &neri::Finding) -> Vec<&'a neri::Row> {
     let Ok(d) = &f.doctor else { return vec![] };
     // the doctor's sections are named after what they check; a finding's id says which one it is about (a few ids have more than one name)
     let id = fi.id.to_lowercase();
     let names: Vec<&str> = match id.as_str() {
         "gpu" | "graphics" | "games" => vec!["graphics", "games", "gpu"],
         "units" => vec!["services", "units"],
-        "versions" => vec!["versions", "programs", "nemo"],
+        "versions" => vec!["versions", "programs", "neri"],
         other => vec![other],
     };
     d.sections.iter().filter(|sec| { let t = sec.title.to_lowercase(); names.iter().any(|n| t.contains(n)) }).flat_map(|sec| sec.rows.iter()).filter(|r| r.st != St::Ok).collect()
@@ -415,7 +415,7 @@ pub fn show(ui: &mut Ui, s: &mut HealthState, level: crate::level::Level) {
             if s.job.is_some() {
                 ui.add(egui::Spinner::new().size(14.0));
             } else if btn(ui, "Make the report").clicked() {
-                let out = nemo_px::paths::home().join(format!("nemo-report-{}.tar.gz", now()));
+                let out = neri_px::paths::home().join(format!("neri-report-{}.tar.gz", now()));
                 s.report_path = Some(out.display().to_string());
                 s.job(&ctx, move || make_report(out));
             }
@@ -440,7 +440,7 @@ fn problem(ui: &mut Ui, p: &Problem) {
 }
 
 fn restore_snapshot(n: u32) -> (String, bool) {
-    match nemo::run_cli(&["config", "restore", &n.to_string()], Duration::from_secs(30)) {
+    match neri::run_cli(&["config", "restore", &n.to_string()], Duration::from_secs(30)) {
         Ok(t) => (t.lines().next().unwrap_or("Done.").to_string(), true),
         Err(p) => (p.say(), false),
     }
@@ -448,7 +448,7 @@ fn restore_snapshot(n: u32) -> (String, bool) {
 
 fn make_report(out: std::path::PathBuf) -> (String, bool) {
     let o = out.display().to_string();
-    match nemo::run_cli(&["report", "-o", &o], Duration::from_secs(120)) {
+    match neri::run_cli(&["report", "-o", &o], Duration::from_secs(120)) {
         Ok(_) if out.exists() => (format!("The report is in {o}"), true),
         Ok(t) => (t.lines().last().unwrap_or("No report was made.").to_string(), false),
         Err(p) => (p.say(), false),
@@ -458,7 +458,7 @@ fn make_report(out: std::path::PathBuf) -> (String, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nemo::{Doctor, Finding, Health, Resilience};
+    use crate::neri::{Doctor, Finding, Health, Resilience};
 
     fn fetched(findings: Vec<Finding>) -> Fetched {
         Fetched {
@@ -492,9 +492,9 @@ mod tests {
         x.health = Err(Problem::NoNemo);
         let (s, t) = headline(Some(&x), 0);
         assert_eq!(s, Sev::Note);
-        assert!(t.contains("no Nemo shell"));
+        assert!(t.contains("no Neri shell"));
         x.health = Err(Problem::Newer(2));
-        assert!(headline(Some(&x), 0).1.contains("update Nemo Monitor"));
+        assert!(headline(Some(&x), 0).1.contains("update Neri Monitor"));
     }
 
     #[test]

@@ -1,13 +1,13 @@
 //! A real-machine check without a window: start the collectors, wait for the first readings, print what each one found.
-//!   cargo run -p nemo-monitor-core --example dump
+//!   cargo run -p neri-monitor-core --example dump
 //! Used by docs/AUDIT.md: every row there that says "real machine" was read from this output.
 
-use nemo_monitor_core::data;
+use neri_monitor_core::data;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use nemo_monitor_core::collect::{cpu, disk, gpu, hw, memory, power, sensors};
-use nemo_monitor_core::metric::{now_ms, Fs};
+use neri_monitor_core::collect::{cpu, disk, gpu, hw, memory, power, sensors};
+use neri_monitor_core::metric::{now_ms, Fs};
 
 /// the new collectors on this machine, each reading printed as a person would see it
 fn metrics() {

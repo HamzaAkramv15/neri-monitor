@@ -3,7 +3,7 @@
 //! thing read again is not written twice.
 
 use crate::data::{CrashKind, CrashReport};
-use crate::nemo::Resilience;
+use crate::neri::Resilience;
 use crate::store::Event;
 
 pub fn from_crashes(list: &[CrashReport]) -> Vec<Event> {
@@ -57,7 +57,7 @@ pub fn power_source(prev: Option<f64>, now: f64, at_ms: i64) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nemo::{Exit, Panic};
+    use crate::neri::{Exit, Panic};
 
     fn crash(kind: CrashKind, epoch: u64, process: &str) -> CrashReport {
         CrashReport { when: String::new(), epoch, kind, process: process.into(), headline: format!("{process} crashed"), plain: "it was killed".into(), details: vec![], path: String::new() }

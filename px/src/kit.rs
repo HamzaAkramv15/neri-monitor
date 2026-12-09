@@ -1,9 +1,9 @@
-//! The pieces every page is made of, drawn the way the other Nemo apps draw theirs: pixel boxes with notched corners and a hard shadow, the Tiny5 face, segmented
+//! The pieces every page is made of, drawn the way the other Neri apps draw theirs: pixel boxes with notched corners and a hard shadow, the Tiny5 face, segmented
 //! gauges. A page is a list of blocks; a card measures its blocks first (so its box is the right height), then draws them. Nothing here knows about the monitor's data.
 
-use nemo_px::font::{self, Face};
-use nemo_px::gfx::{BoxStyle, C, R};
-use nemo_px::ui::{Cur, Tone};
+use neri_px::font::{self, Face};
+use neri_px::gfx::{BoxStyle, C, R};
+use neri_px::ui::{Cur, Tone};
 
 use crate::model::{Act, Ui};
 

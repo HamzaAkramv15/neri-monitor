@@ -20,7 +20,7 @@ impl Default for Prefs {
 }
 
 pub fn path() -> PathBuf {
-    nemo_px::paths::home().join(".config/nemo-monitor/settings.json")
+    neri_px::paths::home().join(".config/neri-monitor/settings.json")
 }
 
 pub fn parse(text: &str) -> Prefs {

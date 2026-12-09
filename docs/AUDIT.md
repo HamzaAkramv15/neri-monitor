@@ -1,7 +1,7 @@
-# Audit of Nemo Monitor (the TaskLens fork), 2026-12-02
+# Audit of Neri Monitor (the TaskLens fork), 2026-12-02
 
 Honest status per feature, from the source and from one real machine (an ASUS TUF F15, Fedora 45; the readings below come from
-`cargo run -p nemo-monitor-core --example dump`). Four words: **done** (works, tested), **partial** (works but not all of it, or untested),
+`cargo run -p neri-monitor-core --example dump`). Four words: **done** (works, tested), **partial** (works but not all of it, or untested),
 **advertised only** (the screen promises it, the Linux data is not there), **missing**. Written before the new collectors; the right column says what the plan does.
 
 ## What the code is
@@ -57,9 +57,9 @@ autostart files, coredumps, OOM lines, shutdown lines; the health JSON).
 
 ## Quality
 - **Fixed in M0**: the thread-as-process list; the missing drive on btrfs roots.
-- **Fragile**: readers call `Command::new` on tools (`lsblk`, `ss`, `findmnt`, `smartctl`, `systemctl`, `coredumpctl`) with no timeout; the new code uses a timeout (`nemo::run_exe`).
+- **Fragile**: readers call `Command::new` on tools (`lsblk`, `ss`, `findmnt`, `smartctl`, `systemctl`, `coredumpctl`) with no timeout; the new code uses a timeout (`neri::run_exe`).
 - **Dead code** the compiler reports: `thread_counts`, `parse_units`, `read_startup_linux` (a second copy of what `linux::startup` does), `EnergyApp.pid`, `Palette.shade`.
 - **Duplicated**: `run()` and `read()` helpers exist in `data.rs` and `linux.rs`.
 - **No budget test yet** for the idle cost of the recorder or the open window (M0, below).
-- **Licence**: TaskLens has none. An original author of TaskLens is the author of Nemo and has said they authorise this work; the other authors' consent for a licence file is not recorded, so
+- **Licence**: TaskLens has none. An original author of TaskLens is the author of Neri and has said they authorise this work; the other authors' consent for a licence file is not recorded, so
   the repository does not carry one and the monitor is not packaged outside this machine until that is settled (see `NOTICE.md`).

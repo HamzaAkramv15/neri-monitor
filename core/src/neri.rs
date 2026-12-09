@@ -1,5 +1,5 @@
-//! The desktop's own health, read through the versioned JSON of `nemo-shell` (`health --json`, `doctor --json`, `resilience --json`).
-//! The rules live once, in the shell; this module only asks, parses and says honestly when it could not: no Nemo shell found, a newer schema than
+//! The desktop's own health, read through the versioned JSON of `neri-shell` (`health --json`, `doctor --json`, `resilience --json`).
+//! The rules live once, in the shell; this module only asks, parses and says honestly when it could not: no Neri shell found, a newer schema than
 //! this monitor knows, an answer that is not JSON. "Could not check" is a state, never "all fine".
 
 use std::path::PathBuf;
@@ -75,7 +75,7 @@ pub struct Panic {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snap {
-    /// the number `nemo-shell config restore N` takes
+    /// the number `neri-shell config restore N` takes
     pub n: u32,
     pub at: u64,
     pub reason: String,
@@ -97,13 +97,13 @@ pub struct Resilience {
 /// why an answer is missing
 #[derive(Clone, Debug, PartialEq)]
 pub enum Problem {
-    /// no `nemo-shell` on this computer: the monitor then says it is not on a Nemo desktop
+    /// no `neri-shell` on this computer: the monitor then says it is not on a Neri desktop
     NoNemo,
     /// it ran and failed, or took too long
     Failed(String),
-    /// the answer is from a newer Nemo than this monitor understands
+    /// the answer is from a newer Neri than this monitor understands
     Newer(u64),
-    /// the answer is not in the format at all: an older Nemo, which does not know `--json` (it prints the plain text, or an old list)
+    /// the answer is not in the format at all: an older Neri, which does not know `--json` (it prints the plain text, or an old list)
     Old,
     /// not JSON, or not the shape that was promised
     Bad(String),
@@ -113,12 +113,12 @@ impl Problem {
     /// a sentence for the person
     pub fn say(&self) -> String {
         match self {
-            Problem::NoNemo => "This computer has no Nemo shell, so there is no desktop health to show.".into(),
-            Problem::Failed(e) if e.contains("printed nothing") => "Nemo's health check printed nothing: an older Nemo does not know this command (nemo update), or it failed.".into(),
-            Problem::Failed(e) => format!("Nemo's health check did not answer: {e}"),
-            Problem::Old => "This Nemo is older than the monitor and cannot report its health as data yet: update Nemo (nemo update).".into(),
-            Problem::Newer(n) => format!("Nemo answered in a newer format (schema {n}) than this monitor reads (schema {SCHEMA}): update Nemo Monitor."),
-            Problem::Bad(e) => format!("Nemo's answer could not be read: {e}"),
+            Problem::NoNemo => "This computer has no Neri shell, so there is no desktop health to show.".into(),
+            Problem::Failed(e) if e.contains("printed nothing") => "Neri's health check printed nothing: an older Neri does not know this command (neri update), or it failed.".into(),
+            Problem::Failed(e) => format!("Neri's health check did not answer: {e}"),
+            Problem::Old => "This Neri is older than the monitor and cannot report its health as data yet: update Neri (neri update).".into(),
+            Problem::Newer(n) => format!("Neri answered in a newer format (schema {n}) than this monitor reads (schema {SCHEMA}): update Neri Monitor."),
+            Problem::Bad(e) => format!("Neri's answer could not be read: {e}"),
         }
     }
 }
@@ -127,7 +127,7 @@ fn json(text: &str) -> Result<serde_json::Value, Problem> {
     let t = text.trim();
     let v: serde_json::Value = match serde_json::from_str(t) {
         Ok(v) => v,
-        // text that is not JSON at all is an older Nemo's plain output; something that starts like JSON and breaks is a damaged answer
+        // text that is not JSON at all is an older Neri's plain output; something that starts like JSON and breaks is a damaged answer
         Err(_) if !(t.starts_with('{') || t.starts_with('[')) => return Err(Problem::Old),
         Err(e) => return Err(Problem::Bad(e.to_string())),
     };
@@ -210,16 +210,16 @@ pub fn parse_resilience(text: &str) -> Result<Resilience, Problem> {
     })
 }
 
-/// the `nemo-shell` of this computer: on PATH, or where the installer puts it
+/// the `neri-shell` of this computer: on PATH, or where the installer puts it
 pub fn find_cli() -> Option<PathBuf> {
-    let on_path = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join("nemo-shell")).find(|f| f.is_file()));
+    let on_path = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join("neri-shell")).find(|f| f.is_file()));
     on_path.or_else(|| {
-        let home = nemo_px::paths::home();
-        [home.join(".local/bin/nemo-shell"), PathBuf::from("/usr/local/bin/nemo-shell"), PathBuf::from("/usr/bin/nemo-shell")].into_iter().find(|f| f.is_file())
+        let home = neri_px::paths::home();
+        [home.join(".local/bin/neri-shell"), PathBuf::from("/usr/local/bin/neri-shell"), PathBuf::from("/usr/bin/neri-shell")].into_iter().find(|f| f.is_file())
     })
 }
 
-/// run `nemo-shell ARGS` and return its standard output; a non-zero exit is fine when it printed something (health and doctor exit 1 on findings)
+/// run `neri-shell ARGS` and return its standard output; a non-zero exit is fine when it printed something (health and doctor exit 1 on findings)
 pub fn run_cli(args: &[&str], timeout: Duration) -> Result<String, Problem> {
     let exe = find_cli().ok_or(Problem::NoNemo)?;
     run_exe(&exe, args, timeout)
@@ -288,7 +288,7 @@ mod tests {
     const RESILIENCE: &str = include_str!("../tests/fixtures/resilience.json");
 
     #[test]
-    fn the_real_answers_of_a_nemo_desktop_are_read() {
+    fn the_real_answers_of_a_neri_desktop_are_read() {
         let h = parse_health(HEALTH).unwrap();
         assert!(h.at > 1_700_000_000);
         assert!(h.findings.iter().all(|f| !f.id.is_empty() && !f.what.is_empty()), "every finding names itself");
@@ -317,13 +317,13 @@ mod tests {
         assert_eq!(parse_health(r#"{"schema":2,"at":1,"findings":[]}"#).unwrap_err(), Problem::Newer(2));
         assert_eq!(parse_health(r#"{"at":1,"findings":[]}"#).unwrap_err(), Problem::Old, "no schema number");
         assert_eq!(parse_health(r#"[{"id":"disk"}]"#).unwrap_err(), Problem::Old, "the first version printed a bare list");
-        assert_eq!(parse_doctor(" ▪ PROGRAMS\n   ✓ niri").unwrap_err(), Problem::Old, "an older Nemo prints its text");
+        assert_eq!(parse_doctor(" ▪ PROGRAMS\n   ✓ niri").unwrap_err(), Problem::Old, "an older Neri prints its text");
         assert!(matches!(parse_doctor(r#"{"schema":1,"sections":["#), Err(Problem::Bad(_))), "a damaged answer is not an old one");
         assert_eq!(parse_resilience("").unwrap_err(), Problem::Old);
-        assert!(Problem::Old.say().contains("update Nemo"));
-        assert!(Problem::Failed("it printed nothing".into()).say().contains("older Nemo"));
-        assert!(Problem::Newer(3).say().contains("update Nemo Monitor"));
-        assert!(Problem::NoNemo.say().contains("no Nemo shell"));
+        assert!(Problem::Old.say().contains("update Neri"));
+        assert!(Problem::Failed("it printed nothing".into()).say().contains("older Neri"));
+        assert!(Problem::Newer(3).say().contains("update Neri Monitor"));
+        assert!(Problem::NoNemo.say().contains("no Neri shell"));
     }
 
     #[test]
@@ -344,9 +344,9 @@ mod tests {
 
     #[test]
     fn a_program_that_hangs_is_stopped_and_one_that_prints_nothing_is_said() {
-        let d = std::env::temp_dir().join(format!("nemo-monitor-cli-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("neri-monitor-cli-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        let fake = d.join("nemo-shell");
+        let fake = d.join("neri-shell");
         std::fs::write(&fake, "#!/bin/sh\nsleep 5\n").unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();

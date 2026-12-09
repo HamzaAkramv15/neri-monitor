@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn the_filesystem_view_tells_missing_from_denied_from_garbage() {
-        let d = std::env::temp_dir().join(format!("nemo-mon-fs-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("neri-mon-fs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("sys")).unwrap();
         std::fs::write(d.join("sys/n"), "42\n").unwrap();

@@ -296,7 +296,7 @@ mod tests {
         assert!(parse_desktop("x", "[Desktop Entry]\nName=X\nType=Link\nExec=x\n").is_none());
         assert_eq!(exec_program("env FOO=1 /usr/bin/x --flag %u").as_deref(), Some("/usr/bin/x"));
         assert_eq!(exec_program("\"/opt/a b/x\" %f"), Some("/opt/a".into()), "a quoted path with a space is not supported and is cut at the space, not mis-identified");
-        assert_eq!(unescape_unit("nemo\\x2dfiles"), "nemo-files");
+        assert_eq!(unescape_unit("neri\\x2dfiles"), "neri-files");
     }
 
     #[test]
@@ -335,10 +335,10 @@ mod tests {
 
     #[test]
     fn what_an_application_started_is_not_part_of_it() {
-        let ix = Index::build(vec![entry("nemo-files", "Files", "nemo-files %U")]);
-        let files = resolve(&p(1, 0, "nemo-files", "/home/h/.local/bin/nemo-files"), Some(("nemo-files".into(), false, false)), &ix, None);
+        let ix = Index::build(vec![entry("neri-files", "Files", "neri-files %U")]);
+        let files = resolve(&p(1, 0, "neri-files", "/home/h/.local/bin/neri-files"), Some(("neri-files".into(), false, false)), &ix, None);
         assert_eq!(files.name, "Files");
-        let installer = resolve(&p(2, 1, "Setup.tmp", "/home/h/runners/wine-preloader"), Some(("nemo-files".into(), false, false)), &ix, Some((&p(1, 0, "nemo-files", "/home/h/.local/bin/nemo-files"), &files)));
+        let installer = resolve(&p(2, 1, "Setup.tmp", "/home/h/runners/wine-preloader"), Some(("neri-files".into(), false, false)), &ix, Some((&p(1, 0, "neri-files", "/home/h/.local/bin/neri-files"), &files)));
         assert_eq!((installer.name.as_str(), installer.source), ("Setup.tmp", Source::Program), "it lives in the application's control group but is its own program");
     }
 

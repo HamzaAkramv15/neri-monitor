@@ -5,9 +5,9 @@
 use std::sync::mpsc;
 
 use eframe::egui::{self, RichText, Ui};
-use nemo_monitor_core::anomaly::{self, Verdict as Av};
-use nemo_monitor_core::investigate::{self as inv, Answer, Confidence, Verdict};
-use nemo_monitor_core::metric::fmt;
+use neri_monitor_core::anomaly::{self, Verdict as Av};
+use neri_monitor_core::investigate::{self as inv, Answer, Confidence, Verdict};
+use neri_monitor_core::metric::fmt;
 
 use super::{Env, Goto};
 use crate::i18n::tr;
@@ -40,7 +40,7 @@ pub struct InvState {
 }
 
 fn analyze() -> Option<String> {
-    use nemo_monitor_core::linux::run_with_timeout as run;
+    use neri_monitor_core::linux::run_with_timeout as run;
     let t = run("systemd-analyze", &[], 8)?;
     if t.trim().is_empty() {
         return None;
@@ -53,7 +53,7 @@ fn analyze() -> Option<String> {
 
 fn run_one(env: &Env, id: &'static str, boot: Option<&str>) -> Option<Answer> {
     let store = env.store.as_ref()?.lock().ok()?;
-    let input = inv::Input { now_ms: nemo_monitor_core::metric::now_ms() as i64, store: &store, cur: &env.latest, threads: env.threads, top_cpu: env.top_cpu.clone(), top_mem: env.top_mem.clone(), analyze: boot };
+    let input = inv::Input { now_ms: neri_monitor_core::metric::now_ms() as i64, store: &store, cur: &env.latest, threads: env.threads, top_cpu: env.top_cpu.clone(), top_mem: env.top_mem.clone(), analyze: boot };
     Some(inv::run(id, &input))
 }
 
@@ -113,7 +113,7 @@ impl InvState {
 }
 
 fn when(ms: i64) -> String {
-    let tm = nemo_px::time::local_tm(ms / 1000);
+    let tm = neri_px::time::local_tm(ms / 1000);
     format!("{:04}-{:02}-{:02} {:02}:{:02}", tm.year, tm.mon, tm.day, tm.hour, tm.min)
 }
 
@@ -280,13 +280,13 @@ fn unusual(ui: &mut Ui, env: &Env) {
     let Some(store) = env.store.clone() else { return };
     let ids: Vec<(String, &str)> = {
         let mut v = vec![("cpu.load1".to_string(), "Load"), ("mem.used_pct".into(), "Memory in use"), ("bat.power_w".into(), "Power drawn")];
-        if let Some(m) = nemo_monitor_core::collect::sensors::cpu_package(&env.latest) {
+        if let Some(m) = neri_monitor_core::collect::sensors::cpu_package(&env.latest) {
             v.push((m.id.clone(), "Processor temperature"));
         }
         v
     };
     let tz = anomaly::tz_offset_s();
-    let now = nemo_monitor_core::metric::now_ms() as i64;
+    let now = neri_monitor_core::metric::now_ms() as i64;
     let (mut any, mut lack) = (false, true);
     for (id, label) in &ids {
         let v = store.lock().map(|g| anomaly::check(&g, id, now, tz)).unwrap_or(Av::NotEnoughHistory);
@@ -296,7 +296,7 @@ fn unusual(ui: &mut Ui, env: &Env) {
             Av::Unusual(a) => {
                 lack = false;
                 any = true;
-                let u = env.latest.iter().find(|m| &m.id == id).map(|m| m.unit).unwrap_or(nemo_monitor_core::metric::Unit::Count);
+                let u = env.latest.iter().find(|m| &m.id == id).map(|m| m.unit).unwrap_or(neri_monitor_core::metric::Unit::Count);
                 ui.add(egui::Label::new(format!("{} {} {}: {} / {} ({:.0} min)", tr(label), tr("is"), if a.higher { tr("higher than usual") } else { tr("lower than usual") }, fmt(a.now, u), fmt(a.typical, u), a.minutes)).wrap());
             }
         }

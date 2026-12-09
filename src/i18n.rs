@@ -1,12 +1,12 @@
-//! The monitor's language. The choice of language is the one every Nemo program shares (`nemo_px::i18n`, from the desktop's look settings); the labels here are
+//! The monitor's language. The choice of language is the one every Neri program shares (`neri_px::i18n`, from the desktop's look settings); the labels here are
 //! English, and every other language has a table from the English label (`i18n_ru.rs`, `i18n_pt_br.rs`). A label without a table entry shows in English,
-//! and `NEMO_MONITOR_I18N_AUDIT=1` prints the ones that are missing, so a gap is found by running the app, not by a user.
+//! and `NERI_MONITOR_I18N_AUDIT=1` prints the ones that are missing, so a gap is found by running the app, not by a user.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-pub use nemo_px::i18n::{code, pt_br, set};
+pub use neri_px::i18n::{code, pt_br, set};
 
 static AUDIT: AtomicBool = AtomicBool::new(false);
 static MISSED: Mutex<Vec<String>> = Mutex::new(Vec::new());

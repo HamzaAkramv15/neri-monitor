@@ -1,4 +1,4 @@
-//! Long-term memory: samples and per-app usage persisted on disk so Nemo Monitor can answer
+//! Long-term memory: samples and per-app usage persisted on disk so Neri Monitor can answer
 //! "what slowed my computer down last night?" and "which app drains my battery?".
 //!
 //! Files (in the app data directory):
@@ -21,18 +21,18 @@ pub fn epoch_now() -> u64 {
 
 pub fn dir() -> PathBuf {
     // a test or portable run can keep its files elsewhere
-    if let Ok(d) = std::env::var("NEMO_MONITOR_DATA") {
+    if let Ok(d) = std::env::var("NERI_MONITOR_DATA") {
         let p = PathBuf::from(d);
         let _ = std::fs::create_dir_all(&p);
         return p;
     }
     let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
     let p = if cfg!(target_os = "macos") {
-        PathBuf::from(&home).join("Library/Application Support/Nemo Monitor")
+        PathBuf::from(&home).join("Library/Application Support/Neri Monitor")
     } else if cfg!(target_os = "windows") {
-        PathBuf::from(std::env::var("APPDATA").unwrap_or(home)).join("Nemo Monitor")
+        PathBuf::from(std::env::var("APPDATA").unwrap_or(home)).join("Neri Monitor")
     } else {
-        PathBuf::from(&home).join(".local/share/nemo-monitor")
+        PathBuf::from(&home).join(".local/share/neri-monitor")
     };
     let _ = std::fs::create_dir_all(&p);
     p
@@ -321,12 +321,12 @@ fn agent_path() -> PathBuf {
 }
 
 fn unit_path() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config/systemd/user/nemo-monitor-collector.service")
+    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config/systemd/user/neri-monitor-collector.service")
 }
 
 /// the systemd user service that keeps the recorder running (Linux counterpart of the LaunchAgent)
 pub fn collector_unit(exe: &str) -> String {
-    format!("[Unit]\nDescription=Nemo Monitor background recording\n\n[Service]\nExecStart=\"{exe}\" --collect\nRestart=on-failure\nNice=10\nIOSchedulingClass=idle\n\n[Install]\nWantedBy=default.target\n")
+    format!("[Unit]\nDescription=Neri Monitor background recording\n\n[Service]\nExecStart=\"{exe}\" --collect\nRestart=on-failure\nNice=10\nIOSchedulingClass=idle\n\n[Install]\nWantedBy=default.target\n")
 }
 
 pub fn collector_installed() -> bool {
@@ -336,7 +336,7 @@ pub fn collector_installed() -> bool {
     cfg!(target_os = "macos") && agent_path().exists()
 }
 
-/// Installs a per-user LaunchAgent that runs `Nemo Monitor --collect` at login. Opt-in only.
+/// Installs a per-user LaunchAgent that runs `Neri Monitor --collect` at login. Opt-in only.
 /// the path of this program as it should be written into a service file. When the program was replaced while running (an update),
 /// Linux reports the old path with " (deleted)" at the end: a service pointing there can never start.
 pub fn real_exe(exe: std::path::PathBuf) -> std::path::PathBuf {
@@ -355,7 +355,7 @@ pub fn install_collector() -> Result<String, String> {
         }
         std::fs::write(&path, collector_unit(&exe.display().to_string())).map_err(|e| e.to_string())?;
         let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).output();
-        let o = Command::new("systemctl").args(["--user", "enable", "--now", "nemo-monitor-collector.service"]).output().map_err(|e| e.to_string())?;
+        let o = Command::new("systemctl").args(["--user", "enable", "--now", "neri-monitor-collector.service"]).output().map_err(|e| e.to_string())?;
         return if o.status.success() { Ok("Background recording is on. It starts at login and uses very little CPU.".into()) } else { Err(String::from_utf8_lossy(&o.stderr).trim().to_string()) };
     }
     if !cfg!(target_os = "macos") {
@@ -389,7 +389,7 @@ pub fn install_collector() -> Result<String, String> {
 
 pub fn uninstall_collector() -> Result<String, String> {
     if cfg!(target_os = "linux") {
-        let _ = Command::new("systemctl").args(["--user", "disable", "--now", "nemo-monitor-collector.service"]).output();
+        let _ = Command::new("systemctl").args(["--user", "disable", "--now", "neri-monitor-collector.service"]).output();
         let _ = std::fs::remove_file(unit_path());
         let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).output();
         let _ = std::fs::remove_file(collector_lock());
@@ -406,8 +406,8 @@ pub fn uninstall_collector() -> Result<String, String> {
 mod unit_tests {
     #[test]
     fn the_service_unit_runs_the_collector() {
-        let u = super::collector_unit("/opt/nm/nemo-monitor");
-        assert!(u.contains("ExecStart=\"/opt/nm/nemo-monitor\" --collect") && u.contains("WantedBy=default.target"));
+        let u = super::collector_unit("/opt/nm/neri-monitor");
+        assert!(u.contains("ExecStart=\"/opt/nm/neri-monitor\" --collect") && u.contains("WantedBy=default.target"));
     }
 }
 
@@ -435,7 +435,7 @@ mod exe_tests {
     #[test]
     fn a_replaced_program_is_not_written_into_the_service_as_deleted() {
         let p = |s: &str| super::real_exe(std::path::PathBuf::from(s));
-        assert_eq!(p("/home/x/.local/bin/nemo-monitor (deleted)"), std::path::PathBuf::from("/home/x/.local/bin/nemo-monitor"));
-        assert_eq!(p("/home/x/.local/bin/nemo-monitor"), std::path::PathBuf::from("/home/x/.local/bin/nemo-monitor"));
+        assert_eq!(p("/home/x/.local/bin/neri-monitor (deleted)"), std::path::PathBuf::from("/home/x/.local/bin/neri-monitor"));
+        assert_eq!(p("/home/x/.local/bin/neri-monitor"), std::path::PathBuf::from("/home/x/.local/bin/neri-monitor"));
     }
 }

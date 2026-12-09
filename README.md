@@ -1,16 +1,16 @@
-# Nemo Monitor
+# Neri Monitor
 
-**A system monitor for Linux that explains what it shows**, in the look of the [Nemo desktop](https://github.com/HamzaAkramv15/nemo).
+**A system monitor for Linux that explains what it shows**, in the look of the [Neri desktop](https://github.com/HamzaAkramv15/neri).
 
 It answers the questions people actually have: *Is my computer okay? What is using it? Why is it slow? What happened last night?* A beginner gets plain words and what to do; someone technical gets real units and terms; an expert gets raw counters, identifiers and the file each number was read from. The three views are one key press apart (`1` `2` `3`).
 
 ![Overview, beginner view](docs/screenshots/overview-beginner.png)
 
-> The pictures in this README are taken with a demo mode (`NEMO_MONITOR_DEMO=1`) that replaces the names of programs that are not part of the system with common application names, so they do not show what was running on the machine they were taken on. Everything else (hardware, sensors, memory, drives) is real.
+> The pictures in this README are taken with a demo mode (`NERI_MONITOR_DEMO=1`) that replaces the names of programs that are not part of the system with common application names, so they do not show what was running on the machine they were taken on. Everything else (hardware, sensors, memory, drives) is real.
 
 ## What it does
 
-**Overview.** A verdict you can trust (the Nemo desktop's own findings are a separate card below it, only on a Nemo desktop), the four resource tiles (speed, memory, storage, internet), a "Why?" on each, and the busiest programs, each one a link to it in Processes. The verdict names the findings that cause it; it never calls a computer unhealthy because Linux is using its memory well (see *Memory* below).
+**Overview.** A verdict you can trust (the Neri desktop's own findings are a separate card below it, only on a Neri desktop), the four resource tiles (speed, memory, storage, internet), a "Why?" on each, and the busiest programs, each one a link to it in Processes. The verdict names the findings that cause it; it never calls a computer unhealthy because Linux is using its memory well (see *Memory* below).
 
 **Processes.** Every program, grouped by application or one by one (the selection is kept when you switch). Search, sort, and filter by what a process *is*: an app, part of the system, a background service, an app helper, a command-line program, or unknown. The class comes from evidence, strongest first, and says how sure it is (confirmed or inferred): the kernel, the systemd control group the process lives in, a known-program table, and only then where its file is. An executable in `/usr/bin` is not an application because of that; a command run in a terminal is not an application because it lives in the terminal's group. The inspector shows the evidence, the unit, the package that owns the file (asked of `rpm`, `dpkg` or `pacman`, on demand), lineage, resources over time, command line and sockets, and the real memory of an application (proportional set size, so shared libraries are not counted once per process). Actions: end, pause, resume, lower priority, force end. A policy refuses PID 1, this monitor, the session's critical components and other users' processes, and a disabled button says why.
 
@@ -27,7 +27,7 @@ It answers the questions people actually have: *Is my computer okay? What is usi
 
 **History.** One switch decides whether a history is kept (off by default, local only). Charts show a reading over time with its lowest, average and highest, and the programs that were busiest at the highest point. Events (crashes, memory kills, heat slowdowns, findings) sit on the same axis. An optional systemd user service keeps recording while the window is closed.
 
-**Check-up.** The computer's checks, the Nemo desktop's own findings (with the doctor's rows under each), and the readings with where each comes from. "Show me in …" takes a finding to the page that explains it.
+**Check-up.** The computer's checks, the Neri desktop's own findings (with the doctor's rows under each), and the readings with where each comes from. "Show me in …" takes a finding to the page that explains it.
 
 **Find out why.** Eight investigations (slow, hot, battery, memory, disk, start-up, network, crashes). Each answer shows what was found, the measurements, the likely causes, what was ruled out, what to do, how sure it is and what it cannot see. "Nothing found" and "cannot tell" are answers.
 
@@ -45,7 +45,7 @@ It answers the questions people actually have: *Is my computer okay? What is usi
 
 ![Overview, advanced view](docs/screenshots/overview-advanced.png)
 
-Light and dark follow your Nemo style files, and the window works from about 560 px wide (the sidebar turns into icons).
+Light and dark follow your Neri style files, and the window works from about 560 px wide (the sidebar turns into icons).
 
 | | |
 |---|---|
@@ -53,7 +53,7 @@ Light and dark follow your Nemo style files, and the window works from about 560
 
 ## Languages
 
-English, Russian and Brazilian Portuguese, on the language the desktop is set to (the same choice every Nemo program uses). The tables are `src/i18n_ru.rs` and `src/i18n_pt_br.rs`. `NEMO_MONITOR_TOUR=out.txt NEMO_MONITOR_LANG=ru nemo-monitor` visits every page at every level and writes the labels that had no translation.
+English, Russian and Brazilian Portuguese, on the language the desktop is set to (the same choice every Neri program uses). The tables are `src/i18n_ru.rs` and `src/i18n_pt_br.rs`. `NERI_MONITOR_TOUR=out.txt NERI_MONITOR_LANG=ru neri-monitor` visits every page at every level and writes the labels that had no translation.
 
 ## Keys
 
@@ -62,7 +62,7 @@ English, Russian and Brazilian Portuguese, on the language the desktop is set to
 ## Install
 
 ```sh
-./install.sh            # builds with cargo and installs ~/.local/bin/nemo-monitor and the launcher entry
+./install.sh            # builds with cargo and installs ~/.local/bin/neri-monitor and the launcher entry
 ./install.sh --uninstall
 ```
 
@@ -89,9 +89,9 @@ cargo build --release
 ```
 
 - `core/` is the data and logic with no UI: collectors read files through a root so tests can use fake trees, a SQLite history, the shared memory interpretation, the investigations, the process classifier.
-- `src/` is the egui window. `px/` is an experiment drawing the same core with `nemo-px` (not used by the launcher).
-- **Driving the real window:** `NEMO_MONITOR_SCRIPT=steps.txt NEMO_MONITOR_SHOTS=dir` runs a script of `click TEXT`, `key Alt+3`, `level 2`, `select NAME`, `has TEXT`, `shot NAME`… with genuine pointer and key events, and saves pictures. The process actions, the recording switch, the navigation and every page were checked this way.
-- Other switches: `NEMO_MONITOR_TAB=`, `NEMO_MONITOR_LEVEL=`, `NEMO_MONITOR_LANG=`, `NEMO_MONITOR_THEME=light|dark`, `NEMO_MONITOR_SIZE=WxH`.
+- `src/` is the egui window. `px/` is an experiment drawing the same core with `neri-px` (not used by the launcher).
+- **Driving the real window:** `NERI_MONITOR_SCRIPT=steps.txt NERI_MONITOR_SHOTS=dir` runs a script of `click TEXT`, `key Alt+3`, `level 2`, `select NAME`, `has TEXT`, `shot NAME`… with genuine pointer and key events, and saves pictures. The process actions, the recording switch, the navigation and every page were checked this way.
+- Other switches: `NERI_MONITOR_TAB=`, `NERI_MONITOR_LEVEL=`, `NERI_MONITOR_LANG=`, `NERI_MONITOR_THEME=light|dark`, `NERI_MONITOR_SIZE=WxH`.
 - Docs: [`docs/UX-AUDIT.md`](docs/UX-AUDIT.md) (what the first audit found and what was done), [`docs/PHASE3.md`](docs/PHASE3.md) (consistency round: what each fix was checked with, and what is still unchecked), [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md), [`docs/PHASE2.md`](docs/PHASE2.md) (what was recovered, added and what is still open), [`docs/AUDIT.md`](docs/AUDIT.md) (the first audit of the fork).
 
 ## Credit and licence

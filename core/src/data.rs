@@ -316,7 +316,7 @@ pub fn spawn(shared: SharedRef, ctx: Repaint) {
 
 fn demo_mode() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("NEMO_MONITOR_DEMO").is_ok())
+    *ON.get_or_init(|| std::env::var("NERI_MONITOR_DEMO").is_ok())
 }
 
 /// a stand-in name for a program that is not part of the system (see `demo_mode`); the system's own programs and kernel threads keep theirs
@@ -421,7 +421,7 @@ fn fast_loop(shared: SharedRef, ctx: Repaint) {
                 .and_then(|u| users.get_user_by_id(u))
                 .map(|u| u.name().to_string())
                 .unwrap_or_default();
-            // NEMO_MONITOR_DEMO=1 (for the pictures in the README): the names of programs that are not the system's own are replaced by common application names, so a
+            // NERI_MONITOR_DEMO=1 (for the pictures in the README): the names of programs that are not the system's own are replaced by common application names, so a
             // screenshot does not show what is running on the machine it was taken on
             let (name, exe, cmd) = if demo_mode() { demo_rename(name, exe, cmd) } else { (name, exe, cmd) };
             let app = app_group(&exe, &name);
@@ -595,7 +595,7 @@ fn slow_loop(shared: SharedRef, ctx: Repaint) {
         // Expensive things on the first round and then rarely.
         let hardware = if n % 50 == 0 { read_hardware() } else { old_hw };
         let drives = if n % 10 == 0 { read_drives() } else { old_drives };
-        let (startup, failed) = if n % 5 == 0 { (read_startup(), if std::env::var("NEMO_MONITOR_FAKE_FAILED").is_ok_and(|v| v == "1") { crate::linux::fake_failed() } else if cfg!(target_os = "linux") { crate::linux::failed_units() } else { vec![] }) } else { old_startup };
+        let (startup, failed) = if n % 5 == 0 { (read_startup(), if std::env::var("NERI_MONITOR_FAKE_FAILED").is_ok_and(|v| v == "1") { crate::linux::fake_failed() } else if cfg!(target_os = "linux") { crate::linux::failed_units() } else { vec![] }) } else { old_startup };
         let mut bat = bat_now;
         if let Some(b) = bat.as_mut() {
             b.on_ac = on_ac;

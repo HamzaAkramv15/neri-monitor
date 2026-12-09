@@ -363,7 +363,7 @@ pub fn run_with_timeout(cmd: &str, args: &[&str], secs: u64) -> Option<String> {
     Some(s)
 }
 
-/// a fixed list for tests of the screen (`NEMO_MONITOR_FAKE_FAILED=1`): never used otherwise
+/// a fixed list for tests of the screen (`NERI_MONITOR_FAKE_FAILED=1`): never used otherwise
 pub fn fake_failed() -> Vec<FailedUnit> {
     vec![
         FailedUnit { unit: "app-demo\\x2dsync@autostart.service".into(), title: "Demo Sync".into(), description: "Demo Sync".into(), user: true, result: "exit-code".into(), exit_status: Some(1), since: "Tue 2026-12-01 09:02:22".into() },
@@ -650,7 +650,7 @@ mod tests {
         assert!(unit_journal("x; reboot.service", true).is_none(), "a unit name is checked before it is passed on");
     }
 
-    /// reads this machine's real failed services (run by hand: `cargo test -p nemo-monitor-core real_failed -- --ignored --nocapture`)
+    /// reads this machine's real failed services (run by hand: `cargo test -p neri-monitor-core real_failed -- --ignored --nocapture`)
     #[test]
     #[ignore]
     fn real_failed_units_on_this_machine() {

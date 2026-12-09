@@ -1,12 +1,12 @@
 //! The pages. Each builds a list of cards from the model's data; `kit` draws them. A page that is not drawn here yet says so and opens the classic window on it.
 
-use nemo_monitor_core::diagnostics::{score, worst, Sev};
-use nemo_monitor_core::investigate as inv;
-use nemo_monitor_core::level;
-use nemo_monitor_core::metric::{self, State};
-use nemo_monitor_core::nemo::{Problem, St};
-use nemo_monitor_core::procact::{self as pa, Action};
-use nemo_px::ui::Tone;
+use neri_monitor_core::diagnostics::{score, worst, Sev};
+use neri_monitor_core::investigate as inv;
+use neri_monitor_core::level;
+use neri_monitor_core::metric::{self, State};
+use neri_monitor_core::neri::{Problem, St};
+use neri_monitor_core::procact::{self as pa, Action};
+use neri_px::ui::Tone;
 
 use crate::kit::*;
 use crate::model::{Act, Fx, Ui, M};
@@ -50,11 +50,11 @@ pub fn page(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
 }
 
 fn title(ui: &mut Ui, x: i32, y: i32, w: i32, text: &str, sub: &str) -> i32 {
-    ui.text_in(nemo_px::font::px(24), nemo_px::gfx::R::new(x, y, w, 30), text, ui.t.text_hi);
+    ui.text_in(neri_px::font::px(24), neri_px::gfx::R::new(x, y, w, 30), text, ui.t.text_hi);
     if sub.is_empty() {
         return y + 38;
     }
-    let h = ui.wrap(BODY, nemo_px::gfx::R::new(x, y + 32, w, 60), sub, ui.t.text_dim, 3);
+    let h = ui.wrap(BODY, neri_px::gfx::R::new(x, y + 32, w, 60), sub, ui.t.text_dim, 3);
     y + 36 + h + 6
 }
 
@@ -62,11 +62,11 @@ fn title(ui: &mut Ui, x: i32, y: i32, w: i32, text: &str, sub: &str) -> i32 {
 
 fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let Some(s) = m.snap.clone() else {
-        ui.text_in(BODY, nemo_px::gfx::R::new(x, y + 40, w, 24), "Reading your computer…", ui.t.text_dim);
+        ui.text_in(BODY, neri_px::gfx::R::new(x, y + 40, w, 24), "Reading your computer…", ui.t.text_dim);
         return y + 80;
     };
     let mut y = y;
-    // the desktop's own health, in one line, when this is a Nemo desktop
+    // the desktop's own health, in one line, when this is a Neri desktop
     if let Some(f) = &m.health {
         if !matches!(f.health, Err(Problem::NoNemo)) {
             let (sev, line) = health_line(f);
@@ -135,14 +135,14 @@ fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     columns(ui, x, y, w, &[c1], &[c2])
 }
 
-fn health_line(f: &nemo_monitor_core::nemo::Fetched) -> (Sev, String) {
+fn health_line(f: &neri_monitor_core::neri::Fetched) -> (Sev, String) {
     match &f.health {
         Err(p) => (Sev::Note, p.say()),
         Ok(h) if h.findings.is_empty() => (Sev::Good, "the desktop reports no problems.".into()),
         Ok(h) => {
             let worst = h.findings.iter().map(|x| x.sev).max().map(|s| match s {
-                nemo_monitor_core::nemo::Sev::Error => Sev::Bad,
-                nemo_monitor_core::nemo::Sev::Warning => Sev::Warn,
+                neri_monitor_core::neri::Sev::Error => Sev::Bad,
+                neri_monitor_core::neri::Sev::Warning => Sev::Warn,
                 _ => Sev::Note,
             });
             (worst.unwrap_or(Sev::Note), format!("{} thing(s) to look at: {}", h.findings.len(), h.findings[0].what))
@@ -153,7 +153,7 @@ fn health_line(f: &nemo_monitor_core::nemo::Fetched) -> (Sev, String) {
 // ---------------------------------------------------------------- health
 
 fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
-    let y = title(ui, x, y, w, "Desktop health", "What the Nemo desktop says about itself: its checks, the doctor and the restart history.");
+    let y = title(ui, x, y, w, "Desktop health", "What the Neri desktop says about itself: its checks, the doctor and the restart history.");
     let Some(f) = m.health.clone() else {
         return y + card(ui, x, y, w, &[B::T("Asking the desktop…".into(), Mood::Dim)]);
     };
@@ -167,8 +167,8 @@ fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
             }
             for (i, fi) in h.findings.iter().enumerate() {
                 let mood = match fi.sev {
-                    nemo_monitor_core::nemo::Sev::Error => Mood::Bad,
-                    nemo_monitor_core::nemo::Sev::Warning => Mood::Warn,
+                    neri_monitor_core::neri::Sev::Error => Mood::Bad,
+                    neri_monitor_core::neri::Sev::Warning => Mood::Warn,
                     _ => Mood::Info,
                 };
                 c.push(B::Row(fi.what.clone(), String::new(), Act::Pick(i), m.sel == Some(i), mood));
@@ -204,7 +204,7 @@ fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
 fn processes(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let y = title(ui, x, y, w, "Processes", "The programs running now, busiest first. Pick one to see what it is and what you can do with it.");
     let Some(s) = m.snap.clone() else { return y };
-    let mut by: Vec<&nemo_monitor_core::data::ProcInfo> = s.procs.iter().collect();
+    let mut by: Vec<&neri_monitor_core::data::ProcInfo> = s.procs.iter().collect();
     by.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(b.mem.cmp(&a.mem)));
     let mut list = vec![B::Hi("term", format!("{} processes · bar = share of the processor and of memory", by.len()))];
     for p in by.iter().take(40) {
@@ -213,8 +213,8 @@ fn processes(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     }
     let mut cards = vec![];
     if let Some(p) = m.sel.and_then(|pid| s.procs.iter().find(|p| p.pid as usize == pid)) {
-        let info = nemo_monitor_core::knowledge::describe(p);
-        let protected = info.safety == nemo_monitor_core::knowledge::Safety::Never;
+        let info = neri_monitor_core::knowledge::describe(p);
+        let protected = info.safety == neri_monitor_core::knowledge::Safety::Never;
         let mine = pa::my_uid();
         let act = |a: Action, label: &str, id: &'static str| -> (String, Act, Tone, bool) { (label.to_string(), Act::Btn(id), if a == Action::ForceEnd { Tone::Danger } else { Tone::Plain }, pa::check(a, p.pid, std::process::id(), pa::owner_of(p.pid), mine, protected).is_ok()) };
         let btns = vec![act(Action::End, "End", "p_end"), act(Action::Pause, "Pause", "p_pause"), act(Action::Resume, "Resume", "p_resume"), act(Action::Nice(10), "Lower priority", "p_nice"), act(Action::ForceEnd, "Force end", "p_kill")];
@@ -256,7 +256,7 @@ fn performance(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
             c.push(B::Kv(r.label.clone(), r.shown(), if r.is_ok() { Mood::Plain } else { Mood::Dim }));
         }
     }
-    if let Some(r) = nemo_monitor_core::collect::sensors::cpu_package(&h) {
+    if let Some(r) = neri_monitor_core::collect::sensors::cpu_package(&h) {
         c.push(B::Kv("Processor temperature".into(), r.shown(), Mood::Plain));
     }
     c.push(B::T("Linux does not report battery use per program, so none is shown and none is guessed.".into(), Mood::Dim));
@@ -443,7 +443,7 @@ fn settings(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
 fn classic(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let name = crate::model::TABS[m.tab].0;
     let y = title(ui, x, y, w, name, "");
-    let c = vec![B::H("Not drawn in the new look yet".into()), B::T(format!("The {name} page is still being moved into the Nemo look. It works in the classic window."), Mood::Dim), B::Btns(vec![("Open in the classic window".into(), Act::Btn("classic"), Tone::Primary, true)])];
+    let c = vec![B::H("Not drawn in the new look yet".into()), B::T(format!("The {name} page is still being moved into the Neri look. It works in the classic window."), Mood::Dim), B::Btns(vec![("Open in the classic window".into(), Act::Btn("classic"), Tone::Primary, true)])];
     y + card(ui, x, y, w, &c) + GAP
 }
 
@@ -468,15 +468,15 @@ pub fn button(m: &mut M, id: &'static str) {
         "rec" => {
             m.prefs.record = !m.prefs.record;
             m.record_flag.store(m.prefs.record, std::sync::atomic::Ordering::Relaxed);
-            let _ = nemo_monitor_core::prefs::save(&m.prefs);
+            let _ = neri_monitor_core::prefs::save(&m.prefs);
         }
         "keep7" | "keep30" | "keep90" | "keep365" => {
             m.prefs.keep_days = id.trim_start_matches("keep").parse().unwrap_or(90);
-            let _ = nemo_monitor_core::prefs::save(&m.prefs);
+            let _ = neri_monitor_core::prefs::save(&m.prefs);
         }
         "export" => {
             let now = metric::now_ms() as i64;
-            let out = nemo_px::paths::home().join(format!("nemo-monitor-{}.csv", now / 1000));
+            let out = neri_px::paths::home().join(format!("neri-monitor-{}.csv", now / 1000));
             let csv = m.hub.lock().ok().and_then(|h| h.store.clone()).and_then(|s| s.lock().ok().and_then(|g| g.export_csv("", 0, now).ok()));
             match csv.map(|c| std::fs::write(&out, c)) {
                 Some(Ok(())) => m.toast(format!("Written to {}", out.display())),
@@ -492,7 +492,7 @@ pub fn button(m: &mut M, id: &'static str) {
         }
         "classic" => {
             let tab = ["overview", "health", "processes", "performance", "details", "timeline", "investigate", "startup", "storage", "network", "hardware", "cleanup", "history", "diagnostics", "settings"][m.tab];
-            m.fx.push(Fx::Spawn("nemo-monitor".into(), vec![("NEMO_MONITOR_TAB".into(), tab.into())]));
+            m.fx.push(Fx::Spawn("neri-monitor".into(), vec![("NERI_MONITOR_TAB".into(), tab.into())]));
         }
         _ => {}
     }

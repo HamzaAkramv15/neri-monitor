@@ -160,7 +160,7 @@ impl Tab {
             Tab::Timeline => "A reading over time, with what happened during it",
             Tab::History => "What happened while you were away, and why it crashed",
             Tab::Diagnostics => "A check-up of the whole computer",
-            Tab::Health => "How the Nemo desktop is doing, as the desktop says it",
+            Tab::Health => "How the Neri desktop is doing, as the desktop says it",
             Tab::Details => "Every reading of the machine, with where it comes from",
             Tab::Hardware => "What this computer is made of",
             Tab::Settings => "How long to keep the history, the network test",

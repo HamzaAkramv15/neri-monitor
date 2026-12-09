@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use eframe::egui::{self, RichText, Ui};
-use nemo_monitor_core::metric::{Metric, State, Unit};
+use neri_monitor_core::metric::{Metric, State, Unit};
 
 use super::Env;
 use crate::theme::*;
@@ -29,7 +29,7 @@ pub struct DetailState {
 }
 
 fn history(env: &Env, id: &str) -> VecDeque<f32> {
-    let now = nemo_monitor_core::metric::now_ms() as i64;
+    let now = neri_monitor_core::metric::now_ms() as i64;
     let Some(s) = env.store.as_ref() else { return VecDeque::new() };
     let pts = s.lock().ok().and_then(|g| g.series(id, now - 10 * 60_000, now, 90).ok()).unwrap_or_default();
     pts.into_iter().map(|p| p.avg as f32).collect()
@@ -37,7 +37,7 @@ fn history(env: &Env, id: &str) -> VecDeque<f32> {
 
 fn note_for(m: &Metric) -> Option<&'static str> {
     Some(match m.id.as_str() {
-        "mem.psi.some.avg10" => nemo_monitor_core::collect::memory::pressure_words(m.value?),
+        "mem.psi.some.avg10" => neri_monitor_core::collect::memory::pressure_words(m.value?),
         "cpu.throttle.count" => "How many times the processor slowed itself down because it got hot. A number that keeps growing means heat is a problem.",
         "cpu.turbo" => "Turbo lets a few cores run faster for a short time. It uses more power and makes more heat.",
         "bat.wear_pct" => "How much of the battery's original capacity is gone. Every battery wears; above 30 % it is noticeable.",
@@ -65,7 +65,7 @@ fn row(ui: &mut Ui, env: &Env, st: &mut DetailState, m: &Metric, level: crate::l
                 }
             }
             ui.label(RichText::new(m.shown()).color(col).strong());
-            if m.kind == nemo_monitor_core::metric::Kind::Estimated {
+            if m.kind == neri_monitor_core::metric::Kind::Estimated {
                 pill(ui, "estimate", c_info());
             }
         });
@@ -95,7 +95,7 @@ fn row(ui: &mut Ui, env: &Env, st: &mut DetailState, m: &Metric, level: crate::l
         } else {
             let max = h.iter().cloned().fold(0.0_f32, f32::max).max(1e-3);
             sparkline(ui, &h, c_accent(), max, 46.0);
-            dim(ui, format!("last 10 minutes · highest {} · from {}", nemo_monitor_core::metric::fmt(max as f64, m.unit), m.source));
+            dim(ui, format!("last 10 minutes · highest {} · from {}", neri_monitor_core::metric::fmt(max as f64, m.unit), m.source));
         }
     } else {
         ui.add_space(2.0);

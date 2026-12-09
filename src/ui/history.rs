@@ -109,9 +109,9 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut HistoryState) {
         ui,
         level,
         "How History works",
-        "Nemo Monitor writes down how busy your computer was, once a minute, so you can look back. If your computer froze last night, you can see what was going on - and if it restarted by itself, see why.",
+        "Neri Monitor writes down how busy your computer was, once a minute, so you can look back. If your computer froze last night, you can see what was going on - and if it restarted by itself, see why.",
         "One sample per minute (CPU, memory, swap, disk, network, battery, thermal limit and the busiest apps) is stored on this computer for two weeks, plus per-app battery and network totals. Crash and panic reports come from the system's own diagnostic logs.",
-        "samples.csv (1/min, 14 d) and usage.json (per-day per-app network bytes and integrated energy score) live in ~/.local/share/nemo-monitor; the newer history is a SQLite file there. Crash reports come from coredumpctl, memory kills and panics from the journal (journalctl); the shutdown cause from the end of the previous boot's journal.",
+        "samples.csv (1/min, 14 d) and usage.json (per-day per-app network bytes and integrated energy score) live in ~/.local/share/neri-monitor; the newer history is a SQLite file there. Crash reports come from coredumpctl, memory kills and panics from the journal (journalctl); the shutdown cause from the end of the previous boot's journal.",
     );
     ui.add_space(S2);
 
@@ -128,7 +128,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut HistoryState) {
     if v.len() < 3 {
         card(ui, |ui| {
             section(ui, Icon::History, "Not enough history yet");
-            dim(ui, "Nemo Monitor records one sample per minute while it is open (or all the time if background recording is on). Come back in a few minutes.");
+            dim(ui, "Neri Monitor records one sample per minute while it is open (or all the time if background recording is on). Come back in a few minutes.");
         });
     } else {
         let key = (c.samples.len(), st.range);
@@ -281,7 +281,7 @@ fn busiest(ui: &mut Ui, c: &Ctx, v: &[&Sample], level: Level) {
         card(&mut cols[1], |ui| {
             section(ui, Icon::Battery, level.pick("Battery and internet by app (recent days)", "Energy and network by app", "Per-app energy share and bytes (recorded days)"));
             if en.is_empty() && net.is_empty() {
-                dim(ui, "Not enough per-app data recorded yet. It builds up while Nemo Monitor is running.");
+                dim(ui, "Not enough per-app data recorded yet. It builds up while Neri Monitor is running.");
             }
             if !en.is_empty() {
                 small_caps(ui, level.pick("Used the battery most", "Energy impact share", "Energy (share of integrated score)"));

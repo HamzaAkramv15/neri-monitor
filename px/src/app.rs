@@ -1,4 +1,4 @@
-// The window: xdg-toplevel, shm, mouse and keyboard. Adapted from nemo-view; the page logic is in model.rs and pages.rs.
+// The window: xdg-toplevel, shm, mouse and keyboard. Adapted from neri-view; the page logic is in model.rs and pages.rs.
 
 use crate::model::{Act, Fx, Ui, M};
 use crate::font::Fonts;
@@ -50,7 +50,7 @@ pub struct App {
     qh: QueueHandle<App>,
     tx: Sender<Ev>,
     handle: LoopHandle<'static, App>,
-    reader: nemo_px::a11y_bridge::Reader,
+    reader: neri_px::a11y_bridge::Reader,
     registry: RegistryState,
     seat: SeatState,
     outputs: OutputState,
@@ -76,7 +76,7 @@ pub struct App {
     dirty: bool,
     frame_pending: bool,
     anim: bool,
-    zones: Vec<nemo_px::ui::Zone<Act>>,
+    zones: Vec<neri_px::ui::Zone<Act>>,
     fonts: Fonts,
     icons: Icons,
     v: M,
@@ -84,9 +84,9 @@ pub struct App {
     title: String,
 }
 
-pub fn run(look: nemo_px::look::Look) {
+pub fn run(look: neri_px::look::Look) {
     let Ok(conn) = Connection::connect_to_env() else {
-        eprintln!("nemo-monitor: no Wayland display (start it inside niri, or set WAYLAND_DISPLAY)");
+        eprintln!("neri-monitor: no Wayland display (start it inside niri, or set WAYLAND_DISPLAY)");
         std::process::exit(1);
     };
     let (globals, mut queue) = registry_queue_init::<App>(&conn).expect("wayland registry");
@@ -106,8 +106,8 @@ pub fn run(look: nemo_px::look::Look) {
     let shm = Shm::bind(&globals, &qh).expect("wl_shm");
     let surface = compositor.create_surface(&qh);
     let window = xdg.create_window(surface, WindowDecorations::RequestServer, &qh);
-    window.set_app_id("nemo-monitor");
-    window.set_title("Nemo Monitor");
+    window.set_app_id("neri-monitor");
+    window.set_title("Neri Monitor");
     window.set_min_size(Some((720, 480)));
     window.commit();
     let hidpi = {
@@ -124,7 +124,7 @@ pub fn run(look: nemo_px::look::Look) {
         let _ = wake.send(Ev::Wake);
     });
     let mut v = M::new(look, Some(repaint));
-    if let Ok(t) = std::env::var("NEMO_MONITOR_TAB") {
+    if let Ok(t) = std::env::var("NERI_MONITOR_TAB") {
         let names: Vec<String> = crate::model::TABS.iter().map(|t| t.0.to_lowercase()).collect();
         if let Some(i) = names.iter().position(|n| *n == t) {
             v.tab = i;
@@ -176,7 +176,7 @@ pub fn run(look: nemo_px::look::Look) {
             }
             if app.v.look.stale() {
                 let font = app.v.look.font("view").to_string();
-                app.v.look = nemo_px::look::Look::load("view");
+                app.v.look = neri_px::look::Look::load("view");
                 if app.v.look.font("view") != font {
                     app.fonts = Fonts::with(app.v.look.font("view"));
                 }
@@ -210,7 +210,7 @@ impl App {
                 }
             }
             Ev::A11y(i, press) => {
-                let act = self.reader.node(i).and_then(|n| nemo_px::a11y::zone_for(&self.zones, n)).map(|z| z.act.clone());
+                let act = self.reader.node(i).and_then(|n| neri_px::a11y::zone_for(&self.zones, n)).map(|z| z.act.clone());
                 if let (true, Some(a)) = (press, act) {
                     self.v.click(a);
                     self.dirty = true;
@@ -262,7 +262,7 @@ impl App {
     fn draw(&mut self) {
         self.dirty = false;
         let (w, h) = (self.v.w, self.v.h);
-        let (pw, ph) = if self.hidpi.is_none() || self.scale == 1.0 { (w, h) } else { nemo_px::gfx::phys(w, h, self.scale) };
+        let (pw, ph) = if self.hidpi.is_none() || self.scale == 1.0 { (w, h) } else { neri_px::gfx::phys(w, h, self.scale) };
         let up = (pw, ph) != (w, h);
         let need = (pw * ph * 4) as usize;
         if self.pool.as_ref().map(|p| p.len() < need).unwrap_or(true) {
@@ -296,7 +296,7 @@ impl App {
             });
         }
         if up {
-            nemo_px::gfx::upscale(&scratch, w, h, unsafe { std::slice::from_raw_parts_mut(out_ptr, out_len) }, pw, ph);
+            neri_px::gfx::upscale(&scratch, w, h, unsafe { std::slice::from_raw_parts_mut(out_ptr, out_len) }, pw, ph);
         }
         self.scratch = scratch;
         let surf = self.window.wl_surface().clone();
@@ -327,7 +327,7 @@ impl App {
         surf.commit();
     }
 
-    fn zone_at(&self, x: f64, y: f64) -> Option<nemo_px::ui::Zone<Act>> {
+    fn zone_at(&self, x: f64, y: f64) -> Option<neri_px::ui::Zone<Act>> {
         self.zones.iter().rev().find(|z| z.r.contains(x, y)).cloned()
     }
 
@@ -402,9 +402,9 @@ impl App {
                 self.dirty = true;
             }
             PointerEventKind::Axis { vertical, .. } => {
-                let d = match nemo_px::wheel::scroll_of(vertical.discrete, vertical.value120, vertical.absolute) {
-                    Some(nemo_px::wheel::Scroll::Notches(n)) => n,
-                    Some(nemo_px::wheel::Scroll::Pixels(p)) => p / 60.0,
+                let d = match neri_px::wheel::scroll_of(vertical.discrete, vertical.value120, vertical.absolute) {
+                    Some(neri_px::wheel::Scroll::Notches(n)) => n,
+                    Some(neri_px::wheel::Scroll::Pixels(p)) => p / 60.0,
                     None => 0.0,
                 };
                 if d.abs() >= 0.01 {

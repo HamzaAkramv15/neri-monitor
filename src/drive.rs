@@ -1,11 +1,11 @@
-//! A scripted driver, for checking the real interface without a person at it. `NEMO_MONITOR_SCRIPT=FILE` runs one step per line, injecting genuine egui pointer and
+//! A scripted driver, for checking the real interface without a person at it. `NERI_MONITOR_SCRIPT=FILE` runs one step per line, injecting genuine egui pointer and
 //! key events (so clicks go through the same code as a person's), and `shot NAME` saves what the window drew. Only enabled by that variable; nothing here runs otherwise.
 //!
 //!   wait N            N frames
 //!   click TEXT        click the control whose label is TEXT (exact first, then containing), found among the controls drawn in the last frame
 //!   key SPEC          Alt+3, Ctrl+Q, 2, Escape …
 //!   level N           1, 2 or 3 (beginner, technical, advanced)
-//!   shot NAME         save NAME.png in NEMO_MONITOR_SHOTS
+//!   shot NAME         save NAME.png in NERI_MONITOR_SHOTS
 //!   has TEXT          write PASS or FAIL to the log: is there a control with that label right now
 //!   hasnt TEXT        the opposite
 //!   log TEXT          write TEXT to the log
@@ -48,10 +48,10 @@ pub struct Driver {
 
 impl Driver {
     pub fn from_env() -> Option<Driver> {
-        let f = std::env::var("NEMO_MONITOR_SCRIPT").ok()?;
+        let f = std::env::var("NERI_MONITOR_SCRIPT").ok()?;
         let steps: Vec<String> = std::fs::read_to_string(f).ok()?.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
         ON.store(true, Ordering::Relaxed);
-        let out_dir = std::path::PathBuf::from(std::env::var("NEMO_MONITOR_SHOTS").unwrap_or_else(|_| "shots".into()));
+        let out_dir = std::path::PathBuf::from(std::env::var("NERI_MONITOR_SHOTS").unwrap_or_else(|_| "shots".into()));
         let _ = std::fs::create_dir_all(&out_dir);
         Some(Driver { steps, i: 0, wait: 30, release: None, out_dir, log: vec![], shot_name: None, tries: 0, quit: false, level: None })
     }

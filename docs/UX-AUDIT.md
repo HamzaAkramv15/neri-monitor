@@ -21,7 +21,7 @@ This file maps each finding to the change, and says what is still open.
 | Cleanup button overlapping its text | Button under the text. | `src/ui/cleanup.rs` |
 | Tagline row next to the level switch | Moved into a "?" tooltip. Explanation banners open once and stay folded afterwards (remembered in `seen.txt`). | `src/app.rs`, `src/widgets.rs::about` |
 | macOS and TaskLens wording | Process knowledge base rewritten for Linux (systemd, niri, pipewire, Flatpak, AppImage, kernel threads, Firefox helpers). Power & heat now reads the real sensors instead of macOS `pmset` data. Diagnostics, why, storage, network, history, glossary, cleanup texts reworded. | `core/src/knowledge.rs`, `src/ui/performance.rs`, `core/src/diagnostics.rs`, `src/glossary.rs`, … |
-| English only | A table per language (`i18n_ru.rs`, `i18n_pt_br.rs`) on the shared `nemo_px::i18n` language choice; `tr` and `trf` in `src/i18n.rs`. `NEMO_MONITOR_TOUR=FILE NEMO_MONITOR_LANG=ru` visits every page at every level and writes the labels with no translation. | `src/i18n*.rs`, `src/app.rs` |
+| English only | A table per language (`i18n_ru.rs`, `i18n_pt_br.rs`) on the shared `neri_px::i18n` language choice; `tr` and `trf` in `src/i18n.rs`. `NERI_MONITOR_TOUR=FILE NERI_MONITOR_LANG=ru` visits every page at every level and writes the labels with no translation. | `src/i18n*.rs`, `src/app.rs` |
 
 ## What is still open
 
@@ -29,4 +29,4 @@ This file maps each finding to the change, and says what is still open.
 - The tour reports about 50 labels per language that are numbers, ids or file names (not text to translate) and a handful of long technical sentences in the advanced Storage and Memory cards that stay in English.
 - Per-application network rates and per-process energy do not exist on Linux without privileges; this is said once, not worked around.
 - The light theme was checked on Overview only.
-- `nemo-monitor-px` (the experiment drawn with nemo-px) is built but not used by the launcher.
+- `neri-monitor-px` (the experiment drawn with neri-px) is built but not used by the launcher.

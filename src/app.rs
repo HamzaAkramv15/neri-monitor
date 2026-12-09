@@ -37,7 +37,7 @@ pub struct App {
     cleanup: ui::cleanup::CleanupState,
     hist_ui: ui::history::HistoryState,
     health: ui::health::HealthState,
-    hub: nemo_monitor_core::hub::HubRef,
+    hub: neri_monitor_core::hub::HubRef,
     env: ui::Env,
     details: ui::details::DetailState,
     timeline: ui::timeline::TimelineState,
@@ -52,7 +52,7 @@ pub struct App {
     inv_open: bool,
     saved_level: u8,
     changes: ui::ChangesView,
-    snapshots: Vec<nemo_monitor_core::changes::Snapshot>,
+    snapshots: Vec<neri_monitor_core::changes::Snapshot>,
     changes_stamp: u64,
     samples: Vec<Sample>,
     usage: UsageStore,
@@ -79,21 +79,21 @@ impl App {
         crate::theme::apply(&cc.egui_ctx);
         let shared: SharedRef = Arc::new(Mutex::new(Shared::default()));
         let repaint = cc.egui_ctx.clone();
-        let hub: nemo_monitor_core::hub::HubRef = Default::default();
-        let mut prefs0 = nemo_monitor_core::prefs::load();
+        let hub: neri_monitor_core::hub::HubRef = Default::default();
+        let mut prefs0 = neri_monitor_core::prefs::load();
         // someone who already has a history keeps recording: the switch starts where their data says they were
-        if !nemo_monitor_core::prefs::path().exists() && !history::load_samples(14).is_empty() {
+        if !neri_monitor_core::prefs::path().exists() && !history::load_samples(14).is_empty() {
             prefs0.record = true;
-            let _ = nemo_monitor_core::prefs::save(&prefs0);
+            let _ = neri_monitor_core::prefs::save(&prefs0);
         }
         let flag = Arc::new(std::sync::atomic::AtomicBool::new(prefs0.record));
         {
             let repaint = cc.egui_ctx.clone();
-            nemo_monitor_core::hub::spawn(hub.clone(), nemo_monitor_core::hub::Options { fs: nemo_monitor_core::metric::Fs::real(), path: nemo_monitor_core::store::default_path(), record: flag.clone(), every_ms: 5000, keep_days: prefs0.keep_days }, Some(Arc::new(move || repaint.request_repaint())));
+            neri_monitor_core::hub::spawn(hub.clone(), neri_monitor_core::hub::Options { fs: neri_monitor_core::metric::Fs::real(), path: neri_monitor_core::store::default_path(), record: flag.clone(), every_ms: 5000, keep_days: prefs0.keep_days }, Some(Arc::new(move || repaint.request_repaint())));
         }
         data::spawn(shared.clone(), Some(std::sync::Arc::new(move || repaint.request_repaint())));
         // Optional start-up overrides (handy for demos and screenshots).
-        let tab = match std::env::var("NEMO_MONITOR_TAB").ok().as_deref() {
+        let tab = match std::env::var("NERI_MONITOR_TAB").ok().as_deref() {
             Some("processes") => Tab::Processes,
             Some("performance") | Some("processor") => Tab::Performance,
             Some("memory") => Tab::Memory,
@@ -112,11 +112,11 @@ impl App {
             Some("settings") => Tab::Settings,
             _ => Tab::Overview,
         };
-        let level = match std::env::var("NEMO_MONITOR_LEVEL").ok().as_deref() {
+        let level = match std::env::var("NERI_MONITOR_LEVEL").ok().as_deref() {
             Some("intermediate") | Some("technical") => Level::Intermediate,
             Some("advanced") => Level::Advanced,
             // no word given: the level the person last chose (kept across restarts), else the gentlest
-            _ => match nemo_monitor_core::prefs::load().level {
+            _ => match neri_monitor_core::prefs::load().level {
                 2 => Level::Intermediate,
                 3 => Level::Advanced,
                 _ => Level::Beginner,
@@ -147,7 +147,7 @@ impl App {
             cleanup_open: false,
             inv_open: false,
             changes: Default::default(),
-            snapshots: nemo_monitor_core::changes::load(),
+            snapshots: neri_monitor_core::changes::load(),
             changes_stamp: 0,
             saved_level: match level { Level::Beginner => 1, Level::Intermediate => 2, Level::Advanced => 3 },
             perf: Default::default(),
@@ -163,13 +163,13 @@ impl App {
             why: None,
             toast: None,
             style_stamp: style_stamp(),
-            shot: std::env::var("NEMO_MONITOR_SHOT").ok().map(|p| (p, std::time::Instant::now(), false)),
+            shot: std::env::var("NERI_MONITOR_SHOT").ok().map(|p| (p, std::time::Instant::now(), false)),
         }
     }
 
     /// compare the lists now with the note from about a day ago (and add today's note while the history switch is on)
     fn update_changes(&mut self) {
-        use nemo_monitor_core::changes as ch;
+        use neri_monitor_core::changes as ch;
         if !self.slow.ready {
             return;
         }
@@ -260,7 +260,7 @@ impl App {
         }
     }
 
-    /// the window's own title bar (the Nemo apps draw theirs too): icon, name, drag to move, double click to maximise, a close button
+    /// the window's own title bar (the Neri apps draw theirs too): icon, name, drag to move, double click to maximise, a close button
     fn titlebar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("titlebar").exact_height(30.0).frame(Frame::new().fill(c_sidebar()).stroke(Stroke::new(1.0_f32, c_border()))).show(ctx, |ui| {
             let full = ui.max_rect();
@@ -274,7 +274,7 @@ impl App {
             }
             icons::square(ui.painter(), full.left_center() + vec2(18.0, 0.0), 16.0, Icon::Diagnostics, c_accent());
             ui.painter().text(full.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, "monitor", FontId::proportional(13.0), c_text());
-            ui.painter().text(full.left_center() + vec2(96.0, 0.0), Align2::LEFT_CENTER, format!("Nemo {}", env!("CARGO_PKG_VERSION")), FontId::proportional(13.0), c_dim());
+            ui.painter().text(full.left_center() + vec2(96.0, 0.0), Align2::LEFT_CENTER, format!("Neri {}", env!("CARGO_PKG_VERSION")), FontId::proportional(13.0), c_dim());
             let x = Rect::from_center_size(full.right_center() - vec2(18.0, 0.0), vec2(24.0, 22.0));
             let r = ui.interact(x, ui.id().with("close"), Sense::click());
             if r.hovered() {
@@ -433,10 +433,10 @@ impl App {
 }
 
 impl App {
-    /// Developer aid: NEMO_MONITOR_SHOT=/path.png saves one frame after 6 s and exits.
+    /// Developer aid: NERI_MONITOR_SHOT=/path.png saves one frame after 6 s and exits.
     fn screenshot(&mut self, ctx: &egui::Context) {
         let Some((path, t0, asked)) = self.shot.as_mut() else { return };
-        let delay = std::env::var("NEMO_MONITOR_SHOT_DELAY").ok().and_then(|d| d.parse().ok()).unwrap_or(6);
+        let delay = std::env::var("NERI_MONITOR_SHOT_DELAY").ok().and_then(|d| d.parse().ok()).unwrap_or(6);
         if !*asked && t0.elapsed() > Duration::from_secs(delay) {
             *asked = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
@@ -460,9 +460,9 @@ impl App {
     }
 }
 
-/// modification times of the style files every Nemo app reads (style.json and the per-module one)
+/// modification times of the style files every Neri app reads (style.json and the per-module one)
 fn style_stamp() -> Vec<Option<std::time::SystemTime>> {
-    [nemo_px::paths::style_file(), nemo_px::paths::style_app_file("monitor")].iter().map(|f| std::fs::metadata(f).and_then(|m| m.modified()).ok()).collect()
+    [neri_px::paths::style_file(), neri_px::paths::style_app_file("monitor")].iter().map(|f| std::fs::metadata(f).and_then(|m| m.modified()).ok()).collect()
 }
 
 impl eframe::App for App {
@@ -483,9 +483,9 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // NEMO_MONITOR_TOUR=FILE: visit every page at every level (and every investigation), then write the labels that had no translation to FILE and quit.
-        // Used with NEMO_MONITOR_LANG=ru|pt-BR to find what is not translated yet.
-        if let Ok(out) = std::env::var("NEMO_MONITOR_TOUR") {
+        // NERI_MONITOR_TOUR=FILE: visit every page at every level (and every investigation), then write the labels that had no translation to FILE and quit.
+        // Used with NERI_MONITOR_LANG=ru|pt-BR to find what is not translated yet.
+        if let Ok(out) = std::env::var("NERI_MONITOR_TOUR") {
             crate::i18n::audit(true);
             self.tour_frames += 1;
             ctx.request_repaint();
@@ -498,7 +498,7 @@ impl eframe::App for App {
                     self.level = Level::ALL[i % 3];
                     self.open(tabs[i / 3]);
                 } else if i < combos + 8 {
-                    let id = nemo_monitor_core::investigate::QUESTIONS[i - combos].0;
+                    let id = neri_monitor_core::investigate::QUESTIONS[i - combos].0;
                     self.level = Level::Advanced;
                     ui::request(ctx, ui::Req::Investigate(id));
                 } else {
@@ -509,7 +509,7 @@ impl eframe::App for App {
                 }
             }
         }
-        if std::env::var("NEMO_MONITOR_DEBUG").is_ok() {
+        if std::env::var("NERI_MONITOR_DEBUG").is_ok() {
             let r = ctx.screen_rect();
             ctx.debug_painter().text(egui::pos2(300.0, 4.0), egui::Align2::LEFT_TOP, format!("screen {:.0}x{:.0} ppp {:.2} native {:?}", r.width(), r.height(), ctx.pixels_per_point(), ctx.input(|i| i.viewport().inner_rect.map(|r| (r.width(), r.height())))), egui::FontId::monospace(12.0), egui::Color32::YELLOW);
         }
@@ -550,10 +550,10 @@ impl eframe::App for App {
         }
 
         crate::glossary::window(ctx, self.level);
-        if self.seen_seq == 6 && std::env::var("NEMO_MONITOR_REPORT").is_ok() {
+        if self.seen_seq == 6 && std::env::var("NERI_MONITOR_REPORT").is_ok() {
             ui::request(ctx, ui::Req::ReportOpen);
         }
-        if self.why.is_none() && self.seen_seq == 4 && std::env::var("NEMO_MONITOR_WHY").is_ok() {
+        if self.why.is_none() && self.seen_seq == 4 && std::env::var("NERI_MONITOR_WHY").is_ok() {
             ui::request(ctx, ui::Req::Why);
         }
         // a "Show me" with a target: open the page that holds the thing (the page then picks it out)
@@ -656,10 +656,10 @@ impl eframe::App for App {
         let n = Level::ALL.iter().position(|l| *l == self.level).unwrap_or(0) as u8 + 1;
         if n != self.saved_level {
             self.saved_level = n;
-            if std::env::var("NEMO_MONITOR_LEVEL").is_err() && std::env::var("NEMO_MONITOR_SCRIPT").is_err() {
-                let mut p = nemo_monitor_core::prefs::load();
+            if std::env::var("NERI_MONITOR_LEVEL").is_err() && std::env::var("NERI_MONITOR_SCRIPT").is_err() {
+                let mut p = neri_monitor_core::prefs::load();
                 p.level = n;
-                let _ = nemo_monitor_core::prefs::save(&p);
+                let _ = neri_monitor_core::prefs::save(&p);
             }
         }
         self.why_window(ctx);
@@ -720,8 +720,8 @@ impl App {
                 };
                 let stamp = history::stamp(history::epoch_now()).replace(' ', "-").replace(':', "");
                 let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_default();
-                let path = std::env::var("NEMO_MONITOR_REPORT_PATH").unwrap_or_else(|_| format!("{}/Downloads/Nemo Monitor-report-{}.html", home, stamp));
-                let dev = std::env::var("NEMO_MONITOR_REPORT_PATH").is_ok();
+                let path = std::env::var("NERI_MONITOR_REPORT_PATH").unwrap_or_else(|_| format!("{}/Downloads/Neri Monitor-report-{}.html", home, stamp));
+                let dev = std::env::var("NERI_MONITOR_REPORT_PATH").is_ok();
                 match std::fs::write(&path, html) {
                     Ok(_) if dev => self.say("Report written (dev)", true),
                     Ok(_) => {

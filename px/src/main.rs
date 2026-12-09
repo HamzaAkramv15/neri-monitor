@@ -1,21 +1,21 @@
-// nemo-monitor-px — the monitor in the pixel look of the Nemo desktop.
+// neri-monitor-px — the monitor in the pixel look of the Neri desktop.
 //
-//   nemo-monitor-px                      the window
-//   nemo-monitor-px shot [-o DIR]        pictures of every page without Wayland (a fixed set of readings)
+//   neri-monitor-px                      the window
+//   neri-monitor-px shot [-o DIR]        pictures of every page without Wayland (a fixed set of readings)
 
 mod app;
 mod kit;
 mod model;
 mod pages;
 
-pub use nemo_px::{font, gfx, icons};
+pub use neri_px::{font, gfx, icons};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(|s| s.as_str()) == Some("shot") {
         std::process::exit(shot(&args[1..]));
     }
-    let look = nemo_px::look::Look::load("view");
+    let look = neri_px::look::Look::load("view");
     app::run(look);
 }
 
@@ -32,7 +32,7 @@ fn shot(args: &[String]) -> i32 {
             other => only.push(other.to_lowercase()),
         }
     }
-    let mut look = nemo_px::look::Look::load_mode("view", light);
+    let mut look = neri_px::look::Look::load_mode("view", light);
     look.animations = false;
     let _ = std::fs::create_dir_all(&out);
     let mut m = model::M::bare(look.clone());

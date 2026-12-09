@@ -156,13 +156,13 @@
     {
       "rows": [
         {
-          "detail": "nemo-shell",
+          "detail": "neri-shell",
           "fix": "",
           "name": "notifications",
           "status": "ok"
         },
         {
-          "detail": "nemo-shell",
+          "detail": "neri-shell",
           "fix": "",
           "name": "tray",
           "status": "ok"
@@ -176,7 +176,7 @@
         {
           "detail": "running",
           "fix": "",
-          "name": "nemo-files portal",
+          "name": "neri-files portal",
           "status": "ok"
         },
         {
@@ -209,9 +209,9 @@
     {
       "rows": [
         {
-          "detail": "another program owns the name (/home/me/.local/bin/nemo): the shell's command is nemo",
+          "detail": "another program owns the name (/home/me/.local/bin/neri): the shell's command is neri",
           "fix": "",
-          "name": "nemo",
+          "name": "neri",
           "status": "note"
         },
         {
@@ -233,13 +233,13 @@
           "status": "ok"
         }
       ],
-      "title": "Nemo"
+      "title": "Neri"
     },
     {
       "rows": [
         {
           "detail": "",
-          "fix": "sudo dnf install tuned-ppd && '/home/me/.local/share/nemo/modules/nemo-greet/install-system.sh'",
+          "fix": "sudo dnf install tuned-ppd && '/home/me/.local/share/neri/modules/neri-greet/install-system.sh'",
           "name": "missing packages: tuned-ppd  ·  the login screen changed",
           "status": "note"
         }
@@ -249,7 +249,7 @@
     {
       "rows": [
         {
-          "detail": "/home/me/.config/nemo/shell.json",
+          "detail": "/home/me/.config/neri/shell.json",
           "fix": "",
           "name": "shell.json",
           "status": "ok"
@@ -261,9 +261,9 @@
           "status": "ok"
         },
         {
-          "detail": "nemo's part is connected",
+          "detail": "neri's part is connected",
           "fix": "",
-          "name": "nemo ↔ niri",
+          "name": "neri ↔ niri",
           "status": "ok"
         }
       ],
@@ -272,9 +272,9 @@
     {
       "rows": [
         {
-          "detail": "/usr/local/bin/nemo-greet",
+          "detail": "/usr/local/bin/neri-greet",
           "fix": "",
-          "name": "nemo-greet",
+          "name": "neri-greet",
           "status": "ok"
         },
         {
@@ -284,13 +284,13 @@
           "status": "ok"
         },
         {
-          "detail": "/var/lib/nemo-greet/look",
+          "detail": "/var/lib/neri-greet/look",
           "fix": "",
           "name": "look",
           "status": "ok"
         },
         {
-          "detail": "2026-12-01 09:02:20 ok 236 · nemo login log",
+          "detail": "2026-12-01 09:02:20 ok 236 · neri login log",
           "fix": "",
           "name": "last start",
           "status": "ok"
@@ -301,7 +301,7 @@
     {
       "rows": [
         {
-          "detail": "3.1 GB: nemo clean removes it (only the next build needs it)",
+          "detail": "3.1 GB: neri clean removes it (only the next build needs it)",
           "fix": "",
           "name": "build cache",
           "status": "note"

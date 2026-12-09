@@ -25,11 +25,11 @@ fn app_link(ui: &mut Ui, name: &str, goto: &mut Goto) {
     }
 }
 
-/// Is a Nemo desktop what this person is running? The shell has to answer the health question AND be running in this session: a computer that merely has the files
-/// installed, or another desktop, gets none of the Nemo desktop's findings (they would be about something it does not have).
-pub fn nemo_desktop_present(c: &Ctx) -> bool {
-    let answers = c.health.is_some_and(|f| !matches!(f.health, Err(crate::nemo::Problem::NoNemo)));
-    answers && c.snap.procs.iter().any(|p| p.name == "nemo-shell")
+/// Is a Neri desktop what this person is running? The shell has to answer the health question AND be running in this session: a computer that merely has the files
+/// installed, or another desktop, gets none of the Neri desktop's findings (they would be about something it does not have).
+pub fn neri_desktop_present(c: &Ctx) -> bool {
+    let answers = c.health.is_some_and(|f| !matches!(f.health, Err(crate::neri::Problem::NoNemo)));
+    answers && c.snap.procs.iter().any(|p| p.name == "neri-shell")
 }
 
 /// the first sentence of an explanation: a beginner needs what is the matter, not the command that fixes it
@@ -46,16 +46,16 @@ pub fn first_sentence(s: &str) -> String {
     t[..end].to_string()
 }
 
-/// The Nemo desktop's own findings, kept apart from the computer's verdict: a separate card, below it, only on a Nemo desktop, in plain words. What the desktop says is
+/// The Neri desktop's own findings, kept apart from the computer's verdict: a separate card, below it, only on a Neri desktop, in plain words. What the desktop says is
 /// shown (what is the matter and why, in its own sentence), never just a command to run.
 pub fn desktop_card(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
-    if !nemo_desktop_present(c) {
+    if !neri_desktop_present(c) {
         return;
     }
     let Some(f) = c.health else { return };
     let Ok(h) = &f.health else { return };
     card(ui, |ui| {
-        section(ui, Icon::Health, &crate::i18n::tr("Your Nemo desktop"));
+        section(ui, Icon::Health, &crate::i18n::tr("Your Neri desktop"));
         if h.findings.is_empty() {
             ui.label(RichText::new(crate::i18n::tr("The desktop reports nothing to fix.")).color(c_good()));
             return;
@@ -64,8 +64,8 @@ pub fn desktop_card(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
         for fi in h.findings.iter().take(take) {
             ui.horizontal_wrapped(|ui| {
                 let sev = match fi.sev {
-                    crate::nemo::Sev::Error => Sev::Bad,
-                    crate::nemo::Sev::Warning => Sev::Warn,
+                    crate::neri::Sev::Error => Sev::Bad,
+                    crate::neri::Sev::Warning => Sev::Warn,
                     _ => Sev::Note,
                 };
                 status_icon(ui, sev, 16.0);
@@ -90,10 +90,10 @@ pub fn desktop_card(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
 /// Heat, power and waiting-for-memory from the machine's own sensors. Technical shows the numbers with units; advanced adds the id and where each comes from and keeps
 /// readings that are missing (with the reason) in the list; beginner does not show this card at all.
 fn sensors_card(ui: &mut Ui, c: &Ctx) {
-    use nemo_monitor_core::metric::State;
+    use neri_monitor_core::metric::State;
     let want: &[&str] = if c.level == Level::Advanced { &["temp.", "fan.", "bat.power_w", "bat.percent", "bat.status", "cpu.power", "cpu.throttle", "mem.psi", "platform.profile", "gpu."] } else { &["bat.power_w", "mem.psi.some.avg10", "cpu.throttle.count"] };
-    let mut rows: Vec<&nemo_monitor_core::metric::Metric> = c.env.latest.iter().filter(|m| want.iter().any(|w| m.id.starts_with(w))).collect();
-    let pkg = nemo_monitor_core::collect::sensors::cpu_package(&c.env.latest);
+    let mut rows: Vec<&neri_monitor_core::metric::Metric> = c.env.latest.iter().filter(|m| want.iter().any(|w| m.id.starts_with(w))).collect();
+    let pkg = neri_monitor_core::collect::sensors::cpu_package(&c.env.latest);
     if c.level != Level::Advanced {
         if let Some(p) = pkg {
             rows.insert(0, p);
@@ -226,7 +226,7 @@ fn beginner(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
     };
     columns(ui, 2, |cols| {
         tile(&mut cols[0], Icon::Cpu, "Speed", cpu / 100.0, load_color(cpu, 60.0, 85.0), super::load_word_cap(cpu), crate::i18n::trf("The processor is {}: it is using {} of its power.", &[crate::i18n::tr(super::load_word(cpu).0), &format!("{:.0}%", cpu)]), Tab::Performance, "slow", goto);
-        tile(&mut cols[1], Icon::Memory, "Memory", mp / 100.0, super::memory_color(c), if super::memory_verdict(c).sev >= nemo_monitor_core::diagnostics::Sev::Warn { "Short" } else if mp >= 70.0 { "Filling" } else { "Roomy" }, crate::i18n::trf("{} of {} is in use. Memory the system keeps to work faster does not count as used.", &[&words_bytes(s.mem_used), &words_bytes(s.mem_total)]), Tab::Memory, "memory", goto);
+        tile(&mut cols[1], Icon::Memory, "Memory", mp / 100.0, super::memory_color(c), if super::memory_verdict(c).sev >= neri_monitor_core::diagnostics::Sev::Warn { "Short" } else if mp >= 70.0 { "Filling" } else { "Roomy" }, crate::i18n::trf("{} of {} is in use. Memory the system keeps to work faster does not count as used.", &[&words_bytes(s.mem_used), &words_bytes(s.mem_total)]), Tab::Memory, "memory", goto);
     });
     ui.add_space(S2);
     columns(ui, 2, |cols| {
@@ -320,7 +320,7 @@ fn key_readings(ui: &mut Ui, c: &Ctx) {
             ui.add_space(S3);
             stat(ui, "Network down / up", &format!("{} / {}", level::rate(s.net_rx_bps), level::rate(s.net_tx_bps)), c_text());
             ui.add_space(S3);
-            if let Some(t) = nemo_monitor_core::collect::sensors::cpu_package(&c.env.latest).and_then(|m| m.value) {
+            if let Some(t) = neri_monitor_core::collect::sensors::cpu_package(&c.env.latest).and_then(|m| m.value) {
                 stat(ui, "Processor temperature", &format!("{:.0} °C", t), if t >= 85.0 { c_warn() } else { c_text() });
                 ui.add_space(S3);
             }

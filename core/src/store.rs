@@ -39,7 +39,7 @@ pub struct Store {
 }
 
 pub fn default_path() -> PathBuf {
-    nemo_px::paths::home().join(".local/share/nemo-monitor/history.db")
+    neri_px::paths::home().join(".local/share/neri-monitor/history.db")
 }
 
 fn create(path: &Path) -> rusqlite::Result<Connection> {
@@ -337,7 +337,7 @@ mod tests {
 
     #[test]
     fn a_damaged_file_is_moved_aside_and_a_new_history_started_with_a_note() {
-        let d = std::env::temp_dir().join(format!("nemo-mon-db-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("neri-mon-db-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("history.db");

@@ -16,7 +16,7 @@ use crate::data::ProcInfo;
 use crate::knowledge::{self, Kind, Safety};
 use crate::level::{self, Level};
 use crate::table::{self, Cell, Col, Row};
-use nemo_monitor_core::classify::{self, Class, Confidence};
+use neri_monitor_core::classify::{self, Class, Confidence};
 use crate::theme::*;
 use crate::widgets::*;
 
@@ -112,7 +112,7 @@ enum Owner {
 }
 
 fn cols_file() -> std::path::PathBuf {
-    nemo_monitor_core::prefs::path().with_file_name("processes.json")
+    neri_monitor_core::prefs::path().with_file_name("processes.json")
 }
 
 fn load_cols() -> Option<Vec<String>> {
@@ -266,11 +266,11 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut ProcState) {
             st.sel = Some(Sel::Pid(p.pid));
         }
     }
-    if let Some(f) = super::take_focus(ui.ctx(), |t| matches!(t, nemo_monitor_core::state::Target::Process { .. } | nemo_monitor_core::state::Target::App { .. })) {
+    if let Some(f) = super::take_focus(ui.ctx(), |t| matches!(t, neri_monitor_core::state::Target::Process { .. } | neri_monitor_core::state::Target::App { .. })) {
         st.notice = None;
         st.why = None;
         match f.target {
-            nemo_monitor_core::state::Target::Process { pid, start_time, name } => {
+            neri_monitor_core::state::Target::Process { pid, start_time, name } => {
                 // the process is identified by its number AND the time it started: a number alone may now belong to another program
                 match find_target(&c.snap.procs, pid, start_time) {
                     Found::Yes(p) => {
@@ -288,7 +288,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut ProcState) {
                     Found::Ended => st.notice = Some(crate::i18n::trf("The process \"{}\" (number {}) has ended.", &[&name, &pid.to_string()])),
                 }
             }
-            nemo_monitor_core::state::Target::App { name } => {
+            neri_monitor_core::state::Target::App { name } => {
                 st.search.clear();
                 st.kind = None;
                 st.owner = Owner::All;
@@ -882,7 +882,7 @@ fn end_button(ui: &mut Ui, st: &mut ProcState, p: &Picked, info: &knowledge::Inf
         }
     });
     if !grouped {
-        use nemo_monitor_core::procact::{self as pa, Action};
+        use neri_monitor_core::procact::{self as pa, Action};
         let pid = p.lead.pid;
         let mine = pa::my_uid();
         let protected = info.safety == Safety::Never;

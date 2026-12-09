@@ -72,13 +72,13 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut StorageState) {
 
     // Volumes
     // beginner: the person's own drives; technical: and the system's own (boot, EFI); advanced: the table below lists everything that has a capacity
-    let vols = nemo_monitor_core::volumes::visible(&s.disks, level == Level::Intermediate, false);
+    let vols = neri_monitor_core::volumes::visible(&s.disks, level == Level::Intermediate, false);
     for d in vols.iter().filter(|_| level != Level::Advanced) {
         let used = d.total.saturating_sub(d.avail);
         let pct = used as f32 * 100.0 / d.total.max(1) as f32;
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(if level == Level::Beginner { nemo_monitor_core::volumes::friendly_name(d) } else if d.name.is_empty() { d.mount.clone() } else { d.name.clone() }).size(17.0).strong());
+                ui.label(RichText::new(if level == Level::Beginner { neri_monitor_core::volumes::friendly_name(d) } else if d.name.is_empty() { d.mount.clone() } else { d.name.clone() }).size(17.0).strong());
                 if level != Level::Beginner {
                     pill(ui, &d.fs, c_cyan());
                     pill(ui, &d.kind, c_violet());
@@ -114,7 +114,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut StorageState) {
             stat(ui, level.pick("Saving files", "Writing", "Write"), &level::rate(s.disk_write_bps), c_good());
             if level != Level::Beginner {
                 ui.add_space(30.0);
-                stat(ui, "Total since Nemo Monitor started", &format!("R {} / W {}", level::bytes(s.disk_read_since_start), level::bytes(s.disk_write_since_start)), c_text());
+                stat(ui, "Total since Neri Monitor started", &format!("R {} / W {}", level::bytes(s.disk_read_since_start), level::bytes(s.disk_write_since_start)), c_text());
             }
         });
         ui.add_space(6.0);
@@ -158,7 +158,7 @@ fn storage_advanced(ui: &mut Ui, c: &Ctx, st: &mut StorageState) {
                 ui.label(RichText::new(h).size(11.0).color(c_dim()).strong());
             }
             ui.end_row();
-            for d in nemo_monitor_core::volumes::visible(&s.disks, true, st.pseudo) {
+            for d in neri_monitor_core::volumes::visible(&s.disks, true, st.pseudo) {
                 let used = d.total.saturating_sub(d.avail);
                 let pct = used as f32 * 100.0 / d.total.max(1) as f32;
                 ui.label(RichText::new(if d.name.is_empty() { "-" } else { &d.name }).strong());

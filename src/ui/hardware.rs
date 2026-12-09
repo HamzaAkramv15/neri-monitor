@@ -2,7 +2,7 @@
 //! read. Serial numbers are never read. A field the machine leaves empty or the person may not read says so in its own words.
 
 use eframe::egui::{self, RichText, Ui};
-use nemo_monitor_core::metric::State;
+use neri_monitor_core::metric::State;
 
 use super::Env;
 use crate::theme::*;

@@ -148,7 +148,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut CleanupState) {
         level,
         "How Cleanup works",
         "Cleanup looks through your own files (your home folder) for the biggest items, copies of the same file, and temporary files apps no longer need. It only reads file names and sizes. Nothing is ever deleted: things you choose go to the Trash, where you can still get them back.",
-        "Nemo Monitor walks your home folder (skipping Library, hidden folders and app internals), lists large files and folders, finds exact duplicates by size and content fingerprint, and sizes known caches. Selected items are moved to the Trash with a confirmation; nothing is deleted permanently.",
+        "Neri Monitor walks your home folder (skipping Library, hidden folders and app internals), lists large files and folders, finds exact duplicates by size and content fingerprint, and sizes known caches. Selected items are moved to the Trash with a confirmation; nothing is deleted permanently.",
         "Scan = iterative directory walk (symlinks not followed, packages treated as single items). Duplicates: group by size, then partial hash (head+tail 64 KiB), then full 128-bit content hash; hard links (same dev/inode) are excluded. Removal = rename(2) into ~/.Trash with collision-safe names, restricted to paths under $HOME and never to standard folders or app bundles.",
     );
     ui.add_space(S2);
@@ -167,7 +167,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut CleanupState) {
                 ui.vertical(|ui| {
                     ui.label(RichText::new(level.pick("Find what is taking up space", "Scan your files", "Scan $HOME")).size(18.0).strong());
                     ui.add(egui::Label::new(RichText::new(level.pick(
-                        "Nemo Monitor will look through your files (this can take a minute or two). It only reads names and sizes, and nothing is deleted unless you choose it.",
+                        "Neri Monitor will look through your files (this can take a minute or two). It only reads names and sizes, and nothing is deleted unless you choose it.",
                         "Reads file names, sizes and dates under your home folder. Contents are only read to compare possible duplicates.",
                         "Walks $HOME excluding the trash, .git and dot-folders (toggle below). File contents are read only for duplicate candidates (head and tail first, then the whole file).",
                     )).color(c_dim())).wrap());
@@ -662,7 +662,7 @@ fn selection_bar(ui: &mut Ui, level: Level, st: &mut CleanupState) {
                 }
                 if level == Level::Advanced && btn(ui, "Export list (CSV)").clicked() {
                     let csv: String = st.sel.iter().map(|p| format!("\"{}\"\n", p.display())).collect();
-                    let path = format!("{}/Downloads/Nemo Monitor-selection.csv", cleanup::home().display());
+                    let path = format!("{}/Downloads/Neri Monitor-selection.csv", cleanup::home().display());
                     match std::fs::write(&path, csv) {
                         Ok(_) => toast(st, format!("Saved {}", path), true),
                         Err(e) => toast(st, format!("Could not save: {}", e), false),

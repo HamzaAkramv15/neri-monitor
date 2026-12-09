@@ -114,7 +114,7 @@ pub fn parse_cgroup(text: &str) -> Cg {
         let flatpak = stem.starts_with("flatpak-");
         let snap = stem.starts_with("snap.");
         let mut id = stem.to_string();
-        for pre in ["flatpak-", "gnome-", "kde-", "niri-", "sway-", "hyprland-", "nemo-", "xdg-", "dbus-"] {
+        for pre in ["flatpak-", "gnome-", "kde-", "niri-", "sway-", "hyprland-", "neri-", "xdg-", "dbus-"] {
             if let Some(r) = id.strip_prefix(pre) {
                 id = r.to_string();
                 break;
@@ -512,11 +512,11 @@ mod tests {
     fn wine_programs_are_windows_programs_and_wine_internals_are_helpers() {
         let mut game = p(50, 1, "Setup.tmp", "/home/h/.local/share/runners/GE-Proton/files/lib/wine/i386-unix/wine-preloader");
         game.cmd = "C:\\users\\steamuser\\AppData\\Local\\Temp\\Setup.tmp /SL5=x".into();
-        let c = classify(&game, &Cg::App { id: "nemo-files".into(), flatpak: false, snap: false });
+        let c = classify(&game, &Cg::App { id: "neri-files".into(), flatpak: false, snap: false });
         assert_eq!((c.kind, c.origin, c.confidence), (Kind::App, Origin::Wine, Confidence::Confirmed));
         let mut svc = p(51, 1, "svchost.exe", "/home/h/.local/share/runners/GE-Proton/files/lib/wine/i386-unix/wine64-preloader");
         svc.cmd = "C:\\windows\\system32\\svchost.exe -k LocalServiceNetworkRestricted".into();
-        let c = classify(&svc, &Cg::App { id: "nemo-files".into(), flatpak: false, snap: false });
+        let c = classify(&svc, &Cg::App { id: "neri-files".into(), flatpak: false, snap: false });
         assert_eq!((c.kind, c.origin), (Kind::Helper, Origin::Wine), "a Windows system component inside Wine is part of Wine");
         assert!(!is_wine(&p(52, 1, "bash", "/usr/bin/bash")));
     }
@@ -553,7 +553,7 @@ mod tests {
     #[test]
     fn terminal_groups_with_systemd_escapes_and_counters_are_recognised() {
         assert_eq!(parse_cgroup("0::/user.slice/user@1000.service/app.slice/kitty-1541710-0.scope\n"), Cg::App { id: "kitty".into(), flatpak: false, snap: false });
-        assert_eq!(parse_cgroup("0::/user.slice/user@1000.service/app.slice/app-niri-nemo\\x2dfiles-810679.scope\n"), Cg::App { id: "nemo-files".into(), flatpak: false, snap: false });
+        assert_eq!(parse_cgroup("0::/user.slice/user@1000.service/app.slice/app-niri-neri\\x2dfiles-810679.scope\n"), Cg::App { id: "neri-files".into(), flatpak: false, snap: false });
     }
 
     #[test]

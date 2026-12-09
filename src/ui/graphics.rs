@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{RichText, Ui};
-use nemo_monitor_core::collect::gpu::{self, Info, Kind};
-use nemo_monitor_core::metric::{self, Metric, Unit};
+use neri_monitor_core::collect::gpu::{self, Info, Kind};
+use neri_monitor_core::metric::{self, Metric, Unit};
 
 use super::{Ctx, Goto};
 use crate::i18n::tr;
@@ -89,7 +89,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
             let have_any = busy.is_some() || vu.is_some() || temp.is_some() || fc.is_some() || power.is_some();
             if let Some(b) = busy {
                 let v = b.value.unwrap_or(0.0) as f32;
-                let est = b.kind == nemo_monitor_core::metric::Kind::Estimated;
+                let est = b.kind == neri_monitor_core::metric::Kind::Estimated;
                 ui.label(RichText::new(tr(if est { if level == Level::Beginner { "How busy it is (estimate)" } else { "Load (estimated from idle time)" } } else if level == Level::Beginner { "How busy it is" } else { "Load" })).color(c_dim()));
                 bar(ui, v / 100.0, load_color(v, 60.0, 85.0), 8.0);
                 ui.label(mono(format!("{v:.0} %")));
@@ -166,8 +166,8 @@ pub fn show(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
 /// the programs' graphics use, sampled in a thread while this page is open (the files are read only then, and never when every graphics device is asleep)
 #[derive(Default)]
 struct FdState {
-    prev: Option<(std::time::Instant, Vec<nemo_monitor_core::collect::gpufd::Client>)>,
-    rows: Vec<nemo_monitor_core::collect::gpufd::Use>,
+    prev: Option<(std::time::Instant, Vec<neri_monitor_core::collect::gpufd::Client>)>,
+    rows: Vec<neri_monitor_core::collect::gpufd::Use>,
     asked: Option<std::time::Instant>,
     pending: bool,
     /// a sample has completed at least once
@@ -182,7 +182,7 @@ fn fd_state() -> std::sync::Arc<std::sync::Mutex<FdState>> {
 }
 
 fn programs_card(ui: &mut Ui, c: &Ctx, devs: &[Info]) {
-    use nemo_monitor_core::collect::gpufd;
+    use neri_monitor_core::collect::gpufd;
     // reading is only worthwhile (and only safe for the battery) when something that could be using a graphics chip is awake
     if devs.iter().all(|d| d.awake == Some(false)) {
         return;
@@ -201,7 +201,7 @@ fn programs_card(ui: &mut Ui, c: &Ctx, devs: &[Info]) {
         let (st2, ctx) = (st.clone(), ui.ctx().clone());
         std::thread::spawn(move || {
             let now = std::time::Instant::now();
-            let cur = gpufd::sample(&nemo_monitor_core::metric::Fs::real());
+            let cur = gpufd::sample(&neri_monitor_core::metric::Fs::real());
             let mut g = st2.lock().unwrap();
             if let Some((t0, prev)) = &g.prev {
                 let dt = now.duration_since(*t0).as_nanos() as u64;

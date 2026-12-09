@@ -593,7 +593,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn keys_and_settings_are_never_offered_for_the_trash() {
         let h = home();
-        for p in [".ssh/id_ed25519", ".gnupg", ".config/nemo/shell.json", ".local/share/keyrings", ".mozilla/firefox/x"] {
+        for p in [".ssh/id_ed25519", ".gnupg", ".config/neri/shell.json", ".local/share/keyrings", ".mozilla/firefox/x"] {
             assert!(safe_to_trash(&h.join(p)).is_err(), "{p}");
         }
     }

@@ -143,7 +143,7 @@ pub fn explain(ui: &mut Ui, level: Level, b: &str, i: &str, a: &str) {
 fn seen_set() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
     SEEN.get_or_init(|| {
-        let p = nemo_monitor_core::prefs::path().with_file_name("seen.txt");
+        let p = neri_monitor_core::prefs::path().with_file_name("seen.txt");
         std::sync::Mutex::new(std::fs::read_to_string(p).map(|t| t.lines().map(|l| l.to_string()).collect()).unwrap_or_default())
     })
 }
@@ -151,7 +151,7 @@ fn seen_set() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
 fn mark_seen(key: &str) {
     if let Ok(mut s) = seen_set().lock() {
         if s.insert(key.to_string()) {
-            let p = nemo_monitor_core::prefs::path().with_file_name("seen.txt");
+            let p = neri_monitor_core::prefs::path().with_file_name("seen.txt");
             if let Some(d) = p.parent() {
                 let _ = std::fs::create_dir_all(d);
             }
@@ -275,7 +275,7 @@ pub fn gauge(ui: &mut Ui, frac: f32, color: Color32, centre: &str, sub: &str, si
     let _r = size * 0.42;
         let start = std::f32::consts::PI * 0.75;
     let sweep = std::f32::consts::PI * 1.5;
-    // a segmented ring of smooth, anti-aliased sectors: the same cells as the other Nemo gauges (equal segments, equal gaps), but crisp at any size and scale.
+    // a segmented ring of smooth, anti-aliased sectors: the same cells as the other Neri gauges (equal segments, equal gaps), but crisp at any size and scale.
     // Filled cells get a lighter edge on the outside so the band has a little depth; the unfilled ones are a quiet track.
     let f = frac.clamp(0.0, 1.0);
     let n = 20usize;

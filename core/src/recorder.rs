@@ -74,11 +74,11 @@ impl Recorder {
     }
 
     /// slower sources, called every few minutes: the desktop's health and resilience, the system's crash records
-    pub fn slow(&mut self, now_ms: u64, health: Option<&crate::nemo::Fetched>, crashes: &[crate::data::CrashReport]) {
+    pub fn slow(&mut self, now_ms: u64, health: Option<&crate::neri::Fetched>, crashes: &[crate::data::CrashReport]) {
         let at = now_ms as i64;
         if let Some(f) = health {
             if let Ok(h) = &f.health {
-                let rows: Vec<(String, String, String, String, String)> = h.findings.iter().map(|x| (x.id.clone(), match x.sev { crate::nemo::Sev::Info => "info", crate::nemo::Sev::Warning => "warning", crate::nemo::Sev::Error => "error" }.to_string(), x.what.clone(), x.why.clone(), x.fix.clone())).collect();
+                let rows: Vec<(String, String, String, String, String)> = h.findings.iter().map(|x| (x.id.clone(), match x.sev { crate::neri::Sev::Info => "info", crate::neri::Sev::Warning => "warning", crate::neri::Sev::Error => "error" }.to_string(), x.what.clone(), x.why.clone(), x.fix.clone())).collect();
                 let _ = self.store.lock().unwrap().record_findings(at, &rows);
                 self.last_health_ms = at;
             }
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn the_slow_part_records_findings_and_the_shells_failures_once() {
-        use crate::nemo::{Doctor, Exit, Fetched, Finding, Health, Resilience, Sev};
+        use crate::neri::{Doctor, Exit, Fetched, Finding, Health, Resilience, Sev};
         let mut r = Recorder::new(Store::in_memory(), machine("0\n", "1\n"));
         let f = Fetched {
             health: Ok(Health { at: 1, findings: vec![Finding { id: "disk".into(), sev: Sev::Warning, what: "The disk is getting full".into(), why: "8 % free".into(), fix: "free space".into() }] }),

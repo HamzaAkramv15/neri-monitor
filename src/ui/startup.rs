@@ -7,7 +7,7 @@ use eframe::egui::{self, RichText, Ui};
 use super::Ctx;
 use crate::data::StartupItem;
 use crate::knowledge;
-use nemo_monitor_core::linux::{start_kind, StartKind};
+use neri_monitor_core::linux::{start_kind, StartKind};
 use crate::i18n::tr;
 use crate::level::Level;
 use crate::table::{self, Cell, Col, Row};
@@ -43,7 +43,7 @@ fn hash_unit(u: &str) -> u64 {
     h.finish()
 }
 
-fn reason_short(u: &nemo_monitor_core::linux::FailedUnit) -> String {
+fn reason_short(u: &neri_monitor_core::linux::FailedUnit) -> String {
     match u.result.as_str() {
         "exit-code" => match u.exit_status {
             Some(c) => format!("Stopped with an error (code {c})"),
@@ -61,7 +61,7 @@ fn reason_short(u: &nemo_monitor_core::linux::FailedUnit) -> String {
 fn failed_view(ui: &mut Ui, c: &Ctx, st: &mut StartState, level: Level) {
     let list = &c.slow.failed;
     let sel_unit = st.fsel.clone().filter(|u| list.iter().any(|f| &f.unit == u));
-    let order: Vec<&nemo_monitor_core::linux::FailedUnit> = list.iter().collect();
+    let order: Vec<&neri_monitor_core::linux::FailedUnit> = list.iter().collect();
     // the user's own first, then by name
     let mut idx: Vec<usize> = (0..order.len()).collect();
     idx.sort_by(|&a, &b| order[b].user.cmp(&order[a].user).then(order[a].title.to_lowercase().cmp(&order[b].title.to_lowercase())));
@@ -111,7 +111,7 @@ fn failed_view(ui: &mut Ui, c: &Ctx, st: &mut StartState, level: Level) {
                     ui.add(egui::Label::new(RichText::new(crate::i18n::trf("Selected because of: {}", &[w])).color(c_info())).wrap());
                 }
                 ui.add_space(S1);
-                ui.add(egui::Label::new(tr(&nemo_monitor_core::linux::explain_failure(u))).wrap());
+                ui.add(egui::Label::new(tr(&neri_monitor_core::linux::explain_failure(u))).wrap());
                 if level != Level::Beginner {
                     kv(ui, "Unit", &u.unit);
                 }
@@ -135,7 +135,7 @@ fn failed_view(ui: &mut Ui, c: &Ctx, st: &mut StartState, level: Level) {
                             let (unit, user) = (u.unit.clone(), u.user);
                             let ctx2 = ui.ctx().clone();
                             std::thread::spawn(move || {
-                                let _ = tx.send(nemo_monitor_core::linux::unit_journal(&unit, user));
+                                let _ = tx.send(neri_monitor_core::linux::unit_journal(&unit, user));
                                 ctx2.request_repaint();
                             });
                             st.jrx = Some((u.unit.clone(), rx));
@@ -152,7 +152,7 @@ fn failed_view(ui: &mut Ui, c: &Ctx, st: &mut StartState, level: Level) {
                         ui.ctx().copy_text(cmd.clone());
                     }
                 });
-                if u.user && nemo_monitor_core::startctl::valid_unit_name(&u.unit) {
+                if u.user && neri_monitor_core::startctl::valid_unit_name(&u.unit) {
                     ui.add_space(S1);
                     match st.fconfirm.clone() {
                         Some((cu, restart)) if cu == u.unit => {
@@ -245,8 +245,8 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut StartState) {
         return;
     }
     // "Show me" from a finding about a service: the failed list, with that service selected
-    if let Some(f) = super::take_focus(ui.ctx(), |t| matches!(t, nemo_monitor_core::state::Target::Service { .. })) {
-        if let nemo_monitor_core::state::Target::Service { unit, .. } = f.target {
+    if let Some(f) = super::take_focus(ui.ctx(), |t| matches!(t, neri_monitor_core::state::Target::Service { .. })) {
+        if let neri_monitor_core::state::Target::Service { unit, .. } = f.target {
             st.kind = Some(FAILED);
             st.search.clear();
             if c.slow.failed.iter().any(|u| u.unit == unit) {
@@ -498,22 +498,22 @@ fn detail(ui: &mut Ui, level: Level, st: &mut StartState, items: &[&StartupItem]
     }
     // switching it off or on, for what is the person's own; the system's own is explained, not offered
     ui.add_space(S2);
-    let plan = nemo_monitor_core::startctl::plan(it);
+    let plan = neri_monitor_core::startctl::plan(it);
     let me = id(it);
     let off = it.disabled == false;
     match (&plan, st.confirm) {
-        (nemo_monitor_core::startctl::Plan::No(why), _) => {
+        (neri_monitor_core::startctl::Plan::No(why), _) => {
             ui.add_enabled(false, egui::Button::new(tr("Turn off")));
             dim(ui, tr(why));
         }
         (_, Some((cid, to_off))) if cid == me => {
             inset(ui, |ui| {
                 ui.label(RichText::new(tr(if to_off { "Turn this off?" } else { "Turn this on?" })).strong());
-                ui.add(egui::Label::new(nemo_monitor_core::startctl::describe(&plan, to_off)).wrap());
+                ui.add(egui::Label::new(neri_monitor_core::startctl::describe(&plan, to_off)).wrap());
                 dim(ui, tr("You can reverse it here at any time."));
                 ui.horizontal(|ui| {
                     if danger(ui, tr(if to_off { "Turn off" } else { "Turn on" })).clicked() {
-                        st.msg = Some(match nemo_monitor_core::startctl::apply(&plan, to_off) {
+                        st.msg = Some(match neri_monitor_core::startctl::apply(&plan, to_off) {
                             Ok(m) => (m, true),
                             Err(e) => (e, false),
                         });

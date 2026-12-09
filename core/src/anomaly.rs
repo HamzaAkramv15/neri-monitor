@@ -28,7 +28,7 @@ pub enum Verdict {
 /// this computer's offset from UTC in seconds, from the local time of now (so the "hour of the day" in a baseline is the person's hour)
 pub fn tz_offset_s() -> i64 {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    let tm = nemo_px::time::local_tm(now);
+    let tm = neri_px::time::local_tm(now);
     let local = tm.hour as i64 * 3600 + tm.min as i64 * 60 + tm.sec as i64;
     let mut off = local - now.rem_euclid(86_400);
     if off > 14 * 3600 {

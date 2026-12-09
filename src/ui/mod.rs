@@ -32,7 +32,7 @@ pub struct Ctx<'a> {
     pub samples: &'a [crate::history::Sample],
     pub usage: &'a crate::history::UsageStore,
     /// what the desktop said about its own health (None until the first answer)
-    pub health: Option<&'a crate::nemo::Fetched>,
+    pub health: Option<&'a crate::neri::Fetched>,
     /// the hub's readings (temperatures, power, pressure) and the history store
     pub env: &'a Env,
     /// what changed since about a day ago
@@ -42,7 +42,7 @@ pub struct Ctx<'a> {
 /// the answer to "what changed since yesterday?", worked out once when the lists change
 #[derive(Clone, Default)]
 pub struct ChangesView {
-    pub items: Vec<nemo_monitor_core::changes::Change>,
+    pub items: Vec<neri_monitor_core::changes::Change>,
     /// something from about a day ago was there to compare with
     pub compared: bool,
     /// the note about start-up entries and failed services is being kept (the history switch is on)
@@ -52,9 +52,9 @@ pub struct ChangesView {
 /// What the new pages read of the hub, copied once per frame (a few dozen readings): the window never holds the hub's lock while it draws.
 #[derive(Clone, Default)]
 pub struct Env {
-    pub latest: Vec<nemo_monitor_core::metric::Metric>,
-    pub facts: Vec<nemo_monitor_core::collect::hw::Fact>,
-    pub store: Option<std::sync::Arc<std::sync::Mutex<nemo_monitor_core::store::Store>>>,
+    pub latest: Vec<neri_monitor_core::metric::Metric>,
+    pub facts: Vec<neri_monitor_core::collect::hw::Fact>,
+    pub store: Option<std::sync::Arc<std::sync::Mutex<neri_monitor_core::store::Store>>>,
     pub top_cpu: Vec<(String, f32)>,
     pub top_mem: Vec<(String, u64)>,
     pub recording: bool,
@@ -64,7 +64,7 @@ pub struct Env {
 }
 
 impl Env {
-    pub fn of(h: &nemo_monitor_core::hub::Hub) -> Env {
+    pub fn of(h: &neri_monitor_core::hub::Hub) -> Env {
         Env {
             latest: h.latest.clone(),
             facts: h.facts.clone(),
@@ -122,10 +122,10 @@ pub fn verdict_sub(v: &crate::diagnostics::Verdict) -> String {
 }
 
 /// the shared memory verdict for the live numbers: what every page shows about "is memory a problem" comes from here
-pub fn memory_verdict(c: &Ctx) -> nemo_monitor_core::memstate::MemVerdict {
-    use nemo_monitor_core::diagnostics::MemPressure;
+pub fn memory_verdict(c: &Ctx) -> neri_monitor_core::memstate::MemVerdict {
+    use neri_monitor_core::diagnostics::MemPressure;
     let s = c.snap;
-    nemo_monitor_core::memstate::assess(&nemo_monitor_core::memstate::MemInput {
+    neri_monitor_core::memstate::assess(&neri_monitor_core::memstate::MemInput {
         total: s.mem_total,
         available: s.mem_avail,
         swap_total: s.swap_total,
@@ -136,7 +136,7 @@ pub fn memory_verdict(c: &Ctx) -> nemo_monitor_core::memstate::MemVerdict {
 
 /// the colour a memory figure gets: from the verdict, never from how full the memory looks
 pub fn memory_color(c: &Ctx) -> eframe::egui::Color32 {
-    use nemo_monitor_core::diagnostics::Sev;
+    use neri_monitor_core::diagnostics::Sev;
     match memory_verdict(c).sev {
         Sev::Good => crate::theme::c_good(),
         Sev::Note => crate::theme::c_info(),
@@ -148,7 +148,7 @@ pub fn memory_color(c: &Ctx) -> eframe::egui::Color32 {
 /// A "Show me" that goes to the thing itself: the target, and the sentence that says why it was picked (kept visible on the page that receives it)
 #[derive(Clone, Debug, PartialEq)]
 pub struct Focus {
-    pub target: nemo_monitor_core::state::Target,
+    pub target: neri_monitor_core::state::Target,
     pub reason: String,
 }
 
@@ -176,9 +176,9 @@ pub fn load_word_cap(pct: f32) -> &'static str {
     }
 }
 
-const FOCUS_ID: &str = "nemo_monitor_focus";
+const FOCUS_ID: &str = "neri_monitor_focus";
 
-pub fn focus(ctx: &eframe::egui::Context, target: nemo_monitor_core::state::Target, reason: impl Into<String>) {
+pub fn focus(ctx: &eframe::egui::Context, target: neri_monitor_core::state::Target, reason: impl Into<String>) {
     ctx.data_mut(|d| d.insert_temp(eframe::egui::Id::new(FOCUS_ID), Some(Focus { target, reason: reason.into() })));
 }
 
@@ -188,7 +188,7 @@ pub fn peek_focus(ctx: &eframe::egui::Context) -> Option<Focus> {
 }
 
 /// take the pending request when `want` says it is for this page
-pub fn take_focus(ctx: &eframe::egui::Context, want: impl Fn(&nemo_monitor_core::state::Target) -> bool) -> Option<Focus> {
+pub fn take_focus(ctx: &eframe::egui::Context, want: impl Fn(&neri_monitor_core::state::Target) -> bool) -> Option<Focus> {
     ctx.data_mut(|d| {
         let id = eframe::egui::Id::new(FOCUS_ID);
         let f: Option<Focus> = d.get_temp::<Option<Focus>>(id).flatten();
@@ -203,7 +203,7 @@ pub fn take_focus(ctx: &eframe::egui::Context, want: impl Fn(&nemo_monitor_core:
 }
 
 /// the "Show me" button of a finding: with a target it goes to that exact object, without one to the page
-pub fn show_me(ui: &mut eframe::egui::Ui, label: String, small: bool, tab: crate::state::Tab, target: Option<&nemo_monitor_core::state::Target>, why: &str, goto: &mut Goto) {
+pub fn show_me(ui: &mut eframe::egui::Ui, label: String, small: bool, tab: crate::state::Tab, target: Option<&neri_monitor_core::state::Target>, why: &str, goto: &mut Goto) {
     let r = if small { crate::widgets::small_btn(ui, label) } else { crate::widgets::btn(ui, label) };
     if r.clicked() {
         match target {
@@ -213,7 +213,7 @@ pub fn show_me(ui: &mut eframe::egui::Ui, label: String, small: bool, tab: crate
     }
 }
 
-const SELECT_ID: &str = "nemo_monitor_select_app";
+const SELECT_ID: &str = "neri_monitor_select_app";
 
 /// ask the Processes page to select an application (by the name it groups under); `take_select` hands it over once
 pub fn select_app(ctx: &eframe::egui::Context, app: &str) {

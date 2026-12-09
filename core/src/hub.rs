@@ -22,7 +22,7 @@ pub struct Hub {
     pub top_cpu: Vec<(String, f32)>,
     pub top_mem: Vec<(String, u64)>,
     /// to be applied on the next tick
-    pending_health: Option<crate::nemo::Fetched>,
+    pending_health: Option<crate::neri::Fetched>,
     pending_crashes: Option<Vec<crate::data::CrashReport>>,
     /// recording to the history file, or in memory only
     pub recording: bool,
@@ -38,7 +38,7 @@ impl Hub {
         self.top_cpu = cpu;
         self.top_mem = mem;
     }
-    pub fn feed_slow(&mut self, health: Option<crate::nemo::Fetched>, crashes: Option<Vec<crate::data::CrashReport>>) {
+    pub fn feed_slow(&mut self, health: Option<crate::neri::Fetched>, crashes: Option<Vec<crate::data::CrashReport>>) {
         if health.is_some() {
             self.pending_health = health;
         }
@@ -97,7 +97,7 @@ pub fn pass(hub: &HubRef, rec: &mut Recorder, procs_every_ms: u64, last_procs_ms
 /// start the thread. `ctx_repaint` is called after every tick.
 pub fn spawn(hub: HubRef, o: Options, repaint: Option<Arc<dyn Fn() + Send + Sync>>) {
     std::thread::Builder::new()
-        .name("nemo-monitor-hub".into())
+        .name("neri-monitor-hub".into())
         .spawn(move || {
             let mut rec = Recorder::new(Store::in_memory(), o.fs.clone());
             rec.keep_days = o.keep_days;
