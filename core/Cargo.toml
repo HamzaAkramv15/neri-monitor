@@ -1,6 +1,6 @@
 [package]
 name = "neri-monitor-core"
-version = "0.1.0"
+version = "3.4.3"
 edition = "2021"
 description = "Neri Monitor without a window: the collectors, the history, the explanations and the desktop's health (no UI crate in here)"
 

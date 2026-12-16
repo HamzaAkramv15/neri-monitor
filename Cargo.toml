@@ -1,6 +1,6 @@
 [package]
 name = "neri-monitor"
-version = "0.1.0"
+version = "3.4.3"
 edition = "2021"
 description = "Neri Monitor: a system monitor that explains itself, in the look of the Neri desktop (a fork of TaskLens)"
 
