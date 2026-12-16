@@ -1779,6 +1779,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00810f1d8b74be64b13dbf3db89ac67740615d6c891f0e7b6179326533011a07"
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2041,7 +2047,7 @@ dependencies = [
  "eframe",
  "image",
  "neri-monitor-core",
- "neri-px 3.2.2",
+ "neri-px",
  "plist",
  "serde_json",
  "sysinfo",
@@ -2051,7 +2057,7 @@ dependencies = [
 name = "neri-monitor-core"
 version = "0.1.0"
 dependencies = [
- "neri-px 3.2.2",
+ "neri-px",
  "plist",
  "rusqlite",
  "serde_json",
@@ -2066,7 +2072,7 @@ dependencies = [
  "calloop-wayland-source 0.4.1",
  "image",
  "neri-monitor-core",
- "neri-px 3.3.0",
+ "neri-px",
  "serde_json",
  "smithay-client-toolkit 0.20.0",
  "wayland-client",
@@ -2075,27 +2081,14 @@ dependencies = [
 
 [[package]]
 name = "neri-px"
-version = "3.2.2"
-source = "git+https://github.com/HamzaAkramv15/neri?tag=px-v3.2.2#f521a04b23f4008afe4c978527247070e419c22b"
-dependencies = [
- "ab_glyph",
- "image",
- "libc",
- "resvg",
- "serde",
- "serde_json",
- "unicode-bidi",
-]
-
-[[package]]
-name = "neri-px"
-version = "3.3.0"
-source = "git+https://github.com/HamzaAkramv15/neri?tag=px-v3.3.0#d3a0aaee41885cbeceee0b70e81e25df41450966"
+version = "3.3.1"
+source = "git+https://github.com/HamzaAkramv15/neri?tag=px-v3.3.1#6eda9c48f3d21aa3b833aac78c73689b7fc83dea"
 dependencies = [
  "ab_glyph",
  "accesskit 0.21.1",
  "accesskit_unix 0.17.2",
  "image",
+ "jpeg-decoder",
  "libc",
  "resvg",
  "serde",
