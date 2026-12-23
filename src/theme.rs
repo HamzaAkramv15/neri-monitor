@@ -31,7 +31,6 @@ struct Palette {
     info: Color32,
     violet: Color32,
     on_accent: Color32,
-    shade: Color32,
     /// how opaque the big surfaces are (the style's glass, never below 0.86: text stays readable on any wallpaper)
     glass: f32,
     light: bool,
@@ -67,7 +66,6 @@ fn palette_from(look: &neri_px::look::Look) -> Palette {
         info: readable(rgb(t.red.alpha(1.0)), rgb(t.bg.alpha(1.0)), rgb(t.text.alpha(1.0))),
         violet: readable(rgb(t.red.alpha(1.0)), rgb(t.bg.alpha(1.0)), rgb(t.text.alpha(1.0))),
         on_accent: rgb(t.on_accent.alpha(1.0)),
-        shade: Color32::from_rgba_unmultiplied((t.shade.0 >> 16) as u8, (t.shade.0 >> 8) as u8, t.shade.0 as u8, (t.shade.0 >> 24) as u8),
         glass: t.glass.max(0.86).min(1.0),
         light: t.light,
         radius: match neri_px::style::current().corners {
@@ -107,7 +105,7 @@ macro_rules! role {
     };
 }
 role!(c_card => card, c_inset => inset, c_raised => raised, c_border => border, c_btn => btn, c_btn_hover => btn_hover,
-      c_btn_border => btn_border, c_text => text, c_dim => dim, c_faint => faint, c_accent => accent, c_good => good, c_warn => warn, c_bad => bad, c_info => info, c_violet => violet, c_on_accent => on_accent, c_shade => shade);
+      c_btn_border => btn_border, c_text => text, c_dim => dim, c_faint => faint, c_accent => accent, c_good => good, c_warn => warn, c_bad => bad, c_info => info, c_violet => violet, c_on_accent => on_accent);
 /// alternate and hovered rows of a table: a step away from the card colour in the direction of the text (lighter on dark, a touch darker on light), never a different surface
 pub fn c_row_alt() -> Color32 {
     let (c, t) = (c_card(), c_text());
@@ -234,22 +232,6 @@ pub fn notched(r: egui::Rect, cut: f32) -> Vec<egui::Pos2> {
     let c = cut.min(r.width() / 2.0).min(r.height() / 2.0);
     let p = egui::pos2;
     vec![p(r.left() + c, r.top()), p(r.right() - c, r.top()), p(r.right(), r.top() + c), p(r.right(), r.bottom() - c), p(r.right() - c, r.bottom()), p(r.left() + c, r.bottom()), p(r.left(), r.bottom() - c), p(r.left(), r.top() + c)]
-}
-
-/// a panel in the desktop's style: notched, one pixel border, a hard shadow below and to the right; round corners only when the theme says so
-pub fn paint_panel(p: &egui::Painter, r: egui::Rect, fill: Color32, border: Color32, shadow: bool, cut: f32) {
-    if radius() > 0 {
-        if shadow {
-            p.rect_filled(r.translate(egui::vec2(2.0, 2.0)), CornerRadius::same(radius()), c_shade());
-        }
-        p.rect_filled(r, CornerRadius::same(radius()), fill);
-        p.rect_stroke(r, CornerRadius::same(radius()), Stroke::new(1.0_f32, border), egui::StrokeKind::Inside);
-        return;
-    }
-    if shadow {
-        p.add(egui::Shape::convex_polygon(notched(r.translate(egui::vec2(2.0, 2.0)), cut), c_shade(), Stroke::NONE));
-    }
-    p.add(egui::Shape::convex_polygon(notched(r.shrink(0.5), cut), fill, Stroke::new(1.0_f32, border)));
 }
 
 fn lum(c: Color32) -> f32 {

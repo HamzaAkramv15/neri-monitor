@@ -240,9 +240,8 @@ fn table_body(
                 // rows can be clicked by number ("row 0") or by the text of their first cell ("row firefox")
                 crate::drive::reg(&format!("row {ri}"), rect);
                 for cell in &row.cells {
-                    if let Cell::T(t) | Cell::C(t, _) | Cell::Bar(_, _, t) = cell {
-                        crate::drive::reg(&format!("row {t}"), rect);
-                    }
+                    let (Cell::T(t) | Cell::C(t, _) | Cell::Bar(_, _, t)) = cell;
+                    crate::drive::reg(&format!("row {t}"), rect);
                 }
             }
             if resp.clicked() && !toggled_here {

@@ -619,7 +619,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Status", "Estado"),
     ("Stop recording", "Parar de gravar"),
     ("Stopped with an error", "Parou com erro"),
-    ("Stopped with an error (code {c})", "Parou com erro"),
+    ("Stopped with an error (code {c})", "Parou com erro (código {c})"),
     ("Stopped working since yesterday: {}", "Parou de funcionar desde ontem: {}"),
     ("Storage", "Armazenamento"),
     ("Subvolumes of one btrfs filesystem share a single pool of free space; snapshots hold the old data of deleted files until they are removed.", "Subvolumes de um mesmo sistema de arquivos btrfs compartilham um único espaço livre; snapshots guardam os dados antigos de arquivos apagados até serem removidos."),
