@@ -162,3 +162,125 @@ fn collect_forever() -> ! {
         history::touch_collector_lock();
     }
 }
+
+/// Headless drive: draw a page offscreen, find the zone of a control the way the window finds the one under the pointer, and click it through `M::click`,
+/// the same call the window makes. These tests never touch the person's files: no recording switch, no Trash, no startup change is ever clicked.
+#[cfg(test)]
+mod drive {
+    use super::*;
+    use neri_monitor_core::data::{ProcInfo, Snapshot, StartupItem};
+
+    struct Drive {
+        m: model::M,
+        fonts: font::Fonts,
+        ic: icons::Icons,
+    }
+
+    impl Drive {
+        fn new() -> Drive {
+            let mut look = neri_px::look::Look::load_mode("view", Some(false));
+            look.animations = false;
+            neri_monitor_core::i18n::set("en");
+            let mut m = model::M::bare(look.clone());
+            m.w = 1100;
+            m.h = 760;
+            Drive { m, fonts: font::Fonts::with(look.font("view")), ic: icons::Icons::new("") }
+        }
+
+        /// draw the current page; the zones are what can be clicked
+        fn zones(&mut self) -> Vec<neri_px::ui::Zone<model::Act>> {
+            let (w, h) = (self.m.w, self.m.h);
+            let mut buf = vec![0u32; (w * h) as usize];
+            let look = self.m.look.clone();
+            let mut ui = model::Ui { cv: gfx::Canvas::new(&mut buf, w, h), f: &mut self.fonts, ic: &mut self.ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: true, tr: neri_monitor_core::i18n::tr };
+            model::draw(&mut ui, &mut self.m);
+            ui.zones
+        }
+
+        fn click(&mut self, a: model::Act) -> bool {
+            let found = self.zones().iter().any(|z| z.act == a);
+            if found {
+                self.m.click(a);
+            }
+            found
+        }
+    }
+
+    fn snap() -> Snapshot {
+        let p = |pid: u32, name: &str, cpu: f32| ProcInfo { pid, name: name.into(), app: name.into(), exe: format!("/usr/bin/{name}"), cpu, mem: 50 << 20, user: "u".into(), ..Default::default() };
+        Snapshot { cpu_total: 10.0, cores: vec![10.0; 4], mem_total: 8 << 30, mem_used: 2 << 30, mem_avail: 6 << 30, procs: vec![p(900_001, "alpha", 9.0), p(900_002, "beta", 1.0)], ..Default::default() }
+    }
+
+    #[test]
+    fn the_tabs_and_the_processes_controls_work_through_the_click_path() {
+        let mut d = Drive::new();
+        d.m.snap = Some(snap());
+        assert!(d.click(model::Act::Tab(2)), "the Processes tab is in the sidebar");
+        assert_eq!(d.m.tab, 2);
+        assert!(d.m.p_group);
+        assert!(d.click(model::Act::Btn("p_group")));
+        assert!(!d.m.p_group, "one by one now");
+        assert!(d.click(model::Act::Btn("p_sort")));
+        assert_eq!(d.m.p_sort, neri_monitor_core::proclist::SortBy::Memory);
+        assert!(d.click(model::Act::Pick(900_001)), "a row of the list can be picked");
+        assert_eq!(d.m.sel, Some(900_001));
+        assert!(d.click(model::Act::Btn("p_k_apps")));
+        assert_eq!(d.m.sel, None, "a new chip clears the selection");
+    }
+
+    #[test]
+    fn the_performance_tabs_switch() {
+        let mut d = Drive::new();
+        d.m.snap = Some(snap());
+        d.m.goto(3);
+        for i in 0..6 {
+            assert!(d.click(model::Act::Btn(["perf0", "perf1", "perf2", "perf3", "perf4", "perf5"][i])));
+            assert_eq!(d.m.perf_tab, i);
+            d.zones();
+        }
+    }
+
+    #[test]
+    fn a_startup_switch_asks_first_and_can_be_cancelled() {
+        let mut d = Drive::new();
+        d.m.snap = Some(snap());
+        d.m.slow.ready = true;
+        let home = std::env::var("HOME").unwrap_or_default();
+        d.m.slow.startup = vec![StartupItem { label: "Sync".into(), path: format!("{home}/.config/autostart/neri-monitor-test-nothing.desktop"), scope: "Your login (autostart entry)".into(), user_added: true, ..Default::default() }];
+        d.m.goto(7);
+        d.m.s_chip = Some(neri_monitor_core::startview::Chip::Apps);
+        assert!(d.click(model::Act::Pick(0)));
+        assert!(d.click(model::Act::Btn("s_toggle")));
+        assert!(d.m.s_confirm, "it asks before it changes anything");
+        assert!(d.click(model::Act::Btn("s_no")));
+        assert!(!d.m.s_confirm);
+        // "yes" is deliberately never clicked here: it would edit a real autostart file
+    }
+
+    #[test]
+    fn cleanup_selects_confirms_and_cancels_without_moving_anything() {
+        let mut d = Drive::new();
+        d.m.snap = Some(snap());
+        d.m.clean = std::sync::Arc::new(std::sync::Mutex::new(demo_scan()));
+        d.m.goto(11);
+        assert!(d.click(model::Act::Sel(100)), "the first big file can be picked");
+        assert_eq!(d.m.c_sel.len(), 1);
+        assert!(d.click(model::Act::Btn("c_trash")));
+        assert!(d.m.c_confirm);
+        assert!(d.click(model::Act::Btn("c_no")));
+        assert!(!d.m.c_confirm);
+        assert!(d.click(model::Act::Sel(200)), "a set of copies selects all but one");
+        assert_eq!(d.m.c_sel.len(), 2);
+        assert!(d.click(model::Act::Btn("c_clear")));
+        assert!(d.m.c_sel.is_empty());
+        // "Move to Trash" is deliberately never clicked: the demo paths are made up, and a real run would reach the Trash code
+    }
+
+    #[test]
+    fn a_why_button_on_the_overview_opens_investigate() {
+        let mut d = Drive::new();
+        d.m.snap = Some(snap());
+        assert!(d.click(model::Act::Ask(3)), "the memory tile has a Why? button");
+        assert_eq!(d.m.tab, 6);
+    }
+}
