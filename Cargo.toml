@@ -2,20 +2,26 @@
 name = "neri-monitor"
 version = "3.4.3"
 edition = "2021"
-description = "Neri Monitor: a system monitor that explains itself, in the look of the Neri desktop (a fork of TaskLens)"
+description = "Neri Monitor: a system monitor that explains itself, drawn in the Neri look (neri-px, no GUI toolkit)"
+
+[[bin]]
+name = "neri-monitor"
+path = "src/main.rs"
 
 [dependencies]
 neri-monitor-core = { path = "core" }
-eframe = "0.31"
-sysinfo = { version = "0.33", default-features = false, features = ["system", "user", "disk", "network", "component"] }
-plist = "1"
-serde_json = "1"
+# the palette, the corner style, the fonts and the pixel renderer of the Neri desktop (the same files every Neri app reads)
+neri-px = { git = "https://github.com/HamzaAkramv15/neri", tag = "px-v3.3.1", features = ["tiny5", "a11y"] }
+smithay-client-toolkit = "0.20"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+calloop-wayland-source = "0.4"
+calloop = "0.14"
 image = { version = "0.25", default-features = false, features = ["png"] }
-# the palette, the corner style and the fonts of the Neri desktop (the same files every Neri app reads)
-neri-px = { git = "https://github.com/HamzaAkramv15/neri", tag = "px-v3.3.1" }
+serde_json = "1"
 
 [workspace]
-members = ["core", "px"]
+members = ["core"]
 
 [profile.release]
 opt-level = 3

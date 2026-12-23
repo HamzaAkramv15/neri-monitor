@@ -23,7 +23,7 @@ use neri_monitor_core::histview;
 use neri_monitor_core::words;
 
 use crate::kit::*;
-use crate::model::{Act, Fx, Ui, M};
+use crate::model::{Act, Ui, M};
 
 fn words_bytes(n: u64) -> String {
     tr_about(&level::bytes_words(n))

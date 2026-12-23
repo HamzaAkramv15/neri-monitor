@@ -1,4 +1,4 @@
-# Moving to one front-end (the Neri look)
+# Moving to one front-end (the Neri look) - DONE 2026-12-23: the old window is removed
 
 Decision (owner, 2026-12-22): the egui front-end (`src/`, crate `neri-monitor`) is retired. The front-end drawn with neri-px (`px/`, crate `neri-monitor-px`) becomes the only app and takes the name `neri-monitor`. This file is the comparison and the order of work. Work is in small steps; the installed app is never changed until the new one covers every page.
 
@@ -30,3 +30,7 @@ Decision (owner, 2026-12-22): the egui front-end (`src/`, crate `neri-monitor`) 
 ## Order of work
 
 1. This comparison. 2. Move non-UI logic into `core/` (language tables and `tr`, verdict sentence, memory verdict, load words, first sentence, date helpers), with tests. 3. px pages: Overview and Processes first, then Performance, Health, Startup, History, the rest. Each page gets an offscreen picture (`neri-monitor-px shot -o DIR`) in en, ru and pt-BR, and a test for its data. 4. Only when every page is drawn: rename px to `neri-monitor`, remove `src/` and eframe, update `install.sh` and `packaging/`. The shell's installer and `modules.lock` still name the old pair and are changed by the main session.
+
+## Result (2026-12-23)
+
+Every page exists in the Neri-look window and it is now the only program, `neri-monitor` (12.6 MB; the toolkit window was 24.6 MB). The old window's crate, `eframe` and the Noto fonts are gone. Not carried over, still to do if wanted: the three levels (beginner, technical, advanced), text search in Processes and Startup, the printable report and "copy summary", the glossary, the "Show me in ..." links between pages, "what changed since yesterday", the Health page's doctor rows and snooze, a text box for the network test host, per-program network and graphics use. The background recorder `--collect` is in the same binary.
