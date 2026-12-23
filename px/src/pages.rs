@@ -17,6 +17,8 @@ use neri_monitor_core::checkup;
 use neri_monitor_core::startctl;
 use neri_monitor_core::startview::{self, Chip};
 use neri_monitor_core::perfview as perf;
+use neri_monitor_core::cleanview;
+use neri_monitor_core::ioview;
 use neri_monitor_core::words;
 
 use crate::kit::*;
@@ -59,7 +61,10 @@ pub fn page(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
         5 => timeline(ui, m, x, y, w),
         6 => investigate(ui, m, x, y, w),
         7 => startup(ui, m, x, y, w),
+        8 => storage(ui, m, x, y, w),
+        9 => network(ui, m, x, y, w),
         10 => hardware(ui, m, x, y, w),
+        11 => cleanup(ui, m, x, y, w),
         13 => checkup(ui, m, x, y, w),
         14 => settings(ui, m, x, y, w),
         _ => classic(ui, m, x, y, w),
@@ -474,6 +479,164 @@ fn check_detail(c: &neri_monitor_core::diagnostics::Check) -> Vec<B> {
     d
 }
 
+// ---------------------------------------------------------------- storage, network
+
+fn storage(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("Storage"), &tr("Your drives, how full they are and who is writing to them."));
+    let Some(s) = m.snap.clone() else { return y };
+    let mut vols = vec![B::Hi("folder", tr("Volumes").into())];
+    for d in neri_monitor_core::volumes::visible(&s.disks, true, false) {
+        let u = perf::disk_used_pct(d);
+        vols.push(B::Bar(tr(&neri_monitor_core::volumes::friendly_name(d)).to_string(), u / 100.0, trf("{} free of {}", &[&metric::bytes(d.avail as f64), &metric::bytes(d.total as f64)]), load_mood(u, 82.0, 92.0)));
+    }
+    let mut drives = vec![B::Hi("check", tr("Drive health").into())];
+    for d in &m.slow.drives {
+        let kind = match d.solid_state { Some(true) => "SSD", Some(false) => "HDD", None => "" };
+        let name = if d.media_name.is_empty() { d.device.clone() } else { d.media_name.clone() };
+        drives.push(B::Kv(format!("{name} {kind}").trim().to_string(), if d.smart.is_empty() { tr("Drive health is not reported").to_string() } else { d.smart.clone() }, Mood::Plain));
+        drives.push(B::Kv(tr("Size").into(), level::bytes_words(d.size), Mood::Dim));
+    }
+    if m.slow.drives.is_empty() {
+        drives.push(B::T(tr("Drive health is not reported").into(), Mood::Dim));
+    }
+    let mut io = vec![B::Hi("bolt", tr("Busiest right now").into())];
+    for p in ioview::busiest_io(&s.procs, 8) {
+        io.push(B::Kv(p.name.clone(), format!("{} ↓  {} ↑", level::rate(p.read_bps), level::rate(p.write_bps)), Mood::Plain));
+    }
+    if io.len() == 1 {
+        io.push(B::T(tr("Nothing is moving data at the moment.").into(), Mood::Dim));
+    }
+    let mut life = vec![B::Hi("tile", tr("Lifetime writers (SSD wear insight)").into())];
+    for p in ioview::lifetime_writers(&s.procs, 8) {
+        life.push(B::Kv(p.name.clone(), metric::bytes(p.total_written as f64), Mood::Plain));
+    }
+    life.push(B::T(tr("Bytes since each process started. Long-lived heavy writers matter most for SSD endurance.").into(), Mood::Dim));
+    let go = vec![B::Btns(vec![(tr("Find files to clean up").into(), Act::Tab(11), Tone::Primary, true)])];
+    stack(ui, x, y, w, &[vols, drives, io, life, go])
+}
+
+fn network(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("Network"), &tr("How much data comes in and goes out, and which programs use the internet."));
+    let Some(s) = m.snap.clone() else { return y };
+    let mx = |q: &std::collections::VecDeque<f32>| q.iter().cloned().fold(50_000.0, f32::max) * 1.15;
+    let rx: u64 = s.nets.iter().filter(|n| !n.name.starts_with("lo")).map(|n| n.rx_total).sum();
+    let tx: u64 = s.nets.iter().filter(|n| !n.name.starts_with("lo")).map(|n| n.tx_total).sum();
+    let c1 = vec![
+        B::Hi("send", tr("Your connection").into()),
+        B::Kv(tr("Download").into(), level::rate(s.net_rx_bps), Mood::Plain),
+        chart_of(&m.hist.net_rx, mx(&m.hist.net_rx), "B/s", Mood::Good),
+        B::Kv(tr("Upload").into(), level::rate(s.net_tx_bps), Mood::Plain),
+        chart_of(&m.hist.net_tx, mx(&m.hist.net_tx), "B/s", Mood::Info),
+        B::Kv(tr("Since the computer started").into(), format!("{} / {}", level::bytes(rx), level::bytes(tx)), Mood::Dim),
+    ];
+    let mut apps = vec![B::Hi("term", tr("Using the internet now").into())];
+    for a in ioview::busiest_net(&m.slow.net_apps, 8) {
+        apps.push(B::Kv(a.name.clone(), format!("{} ↓  {} ↑", level::rate(a.rx_bps), level::rate(a.tx_bps)), Mood::Plain));
+    }
+    if apps.len() == 1 {
+        apps.push(B::T(tr("Hardly any internet traffic right now.").into(), Mood::Dim));
+    }
+    let mut conns = vec![B::Hi("float", tr("Open connections").into())];
+    for (prog, remote, service) in ioview::outgoing(&m.slow.conns, 10) {
+        conns.push(B::Kv(prog, if service.is_empty() { remote } else { format!("{remote} · {service}") }, Mood::Plain));
+    }
+    if conns.len() == 1 {
+        conns.push(B::T(tr("Nothing matches.").into(), Mood::Dim));
+    }
+    stack(ui, x, y, w, &[c1, apps, conns])
+}
+
+// ---------------------------------------------------------------- cleanup
+
+/// the Cleanup rows are numbered: caches from 0, big files from 100, duplicate sets from 200
+pub fn clean_select(m: &mut M, i: usize) {
+    let Ok(s) = m.clean.lock() else { return };
+    let paths: Vec<std::path::PathBuf> = if i >= 200 {
+        s.dups.get(i - 200).map(|g| cleanview::extras(g, true)).unwrap_or_default()
+    } else if i >= 100 {
+        s.files.get(i - 100).map(|f| vec![f.path.clone()]).unwrap_or_default()
+    } else {
+        s.caches.get(i).filter(|c| c.action != neri_monitor_core::cleanup::CacheAction::InfoOnly).map(|c| vec![c.path.clone()]).unwrap_or_default()
+    };
+    drop(s);
+    let all_in = !paths.is_empty() && paths.iter().all(|p| m.c_sel.contains(p));
+    for p in paths {
+        if all_in {
+            m.c_sel.remove(&p);
+        } else {
+            m.c_sel.insert(p);
+        }
+    }
+    m.c_confirm = false;
+}
+
+fn cleanup(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("Cleanup"), &tr("Finds big files, copies of the same file and caches in your home folder. Nothing is deleted: what you pick goes to the Trash."));
+    let s = m.clean.lock().unwrap();
+    let mut head = vec![B::Hi("trash", tr("Scan").into())];
+    if s.running {
+        head.push(B::T(trf("{}: {} files, {} so far", &[&tr(&s.stage), &s.files_seen.to_string(), &metric::bytes(s.bytes_seen as f64)]), Mood::Plain));
+        head.push(B::Btns(vec![(tr("Stop").into(), Act::Btn("c_stop"), Tone::Plain, true)]));
+    } else if s.done {
+        let caches: u64 = s.caches.iter().filter(|c| c.safe).map(|c| c.size).sum();
+        let dups: u64 = s.dups.iter().map(|g| g.wasted()).sum();
+        head.push(B::T(trf("Scanned {} files ({}). About {} can be freed safely.", &[&s.files_seen.to_string(), &metric::bytes(s.bytes_seen as f64), &metric::bytes((caches + dups) as f64)]), Mood::Good));
+        head.push(B::Btns(vec![(tr("Scan again").into(), Act::Btn("c_scan"), Tone::Plain, true)]));
+    } else {
+        head.push(B::T(tr("Nothing has been scanned yet. The scan only reads; it changes nothing.").into(), Mood::Dim));
+        head.push(B::Btns(vec![(tr("Scan my home folder").into(), Act::Btn("c_scan"), Tone::Primary, true)]));
+    }
+    let mut cards = vec![head];
+    if !m.c_sel.is_empty() {
+        let pl = cleanview::plan(&s, &m.c_sel);
+        let mut sel = vec![B::Hi("check", trf("{} selected · {}", &[&pl.items.len().to_string(), &metric::bytes(pl.bytes as f64)]))];
+        if m.c_confirm {
+            for (p, contents) in pl.items.iter().take(5) {
+                sel.push(B::T(format!("{}{}", cleanview::short_path(&p.to_string_lossy()), if *contents { tr("  (contents)") } else { "".into() }), Mood::Dim));
+            }
+            if pl.items.len() > 5 {
+                sel.push(B::T(trf("... and {} more", &[&(pl.items.len() - 5).to_string()]), Mood::Dim));
+            }
+            sel.push(B::T(tr("Nothing is deleted permanently. You can restore these items from the Trash until you empty it.").into(), Mood::Good));
+            sel.push(B::Btns(vec![(tr("Move to Trash").into(), Act::Btn("c_yes"), Tone::Danger, true), (tr("Cancel").into(), Act::Btn("c_no"), Tone::Plain, true)]));
+        } else {
+            sel.push(B::Btns(vec![(tr("Move to Trash…").into(), Act::Btn("c_trash"), Tone::Danger, true), (tr("Clear selection").into(), Act::Btn("c_clear"), Tone::Plain, true)]));
+        }
+        cards.push(sel);
+    }
+    let now = metric::now_ms() / 1000;
+    let mark = |on: bool| if on { "[x] " } else { "[ ] " };
+    if !s.caches.is_empty() {
+        let mut c = vec![B::Hi("folder", tr("Caches and leftovers").into())];
+        for (i, k) in s.caches.iter().enumerate().take(12) {
+            let on = m.c_sel.contains(&k.path);
+            let right = if k.action == neri_monitor_core::cleanup::CacheAction::InfoOnly { format!("{} · {}", metric::bytes(k.size as f64), tr("information only")) } else { metric::bytes(k.size as f64) };
+            c.push(B::Row(format!("{}{}", mark(on), tr(&k.label)), right, Act::Sel(i), false, if k.safe { Mood::Plain } else { Mood::Warn }));
+        }
+        cards.push(c);
+    }
+    if !s.files.is_empty() {
+        let mut c = vec![B::Hi("tile", tr("Biggest files").into())];
+        for (i, f) in s.files.iter().enumerate().take(12) {
+            let on = m.c_sel.contains(&f.path);
+            let (tpl, n) = cleanview::age(now, f.modified);
+            let when = if n.is_empty() { tr(tpl).to_string() } else { trf(tpl, &[&n]) };
+            c.push(B::Row(format!("{}{}", mark(on), f.name()), format!("{} · {}", metric::bytes(f.size as f64), when), Act::Sel(100 + i), false, Mood::Plain));
+        }
+        cards.push(c);
+    }
+    if !s.dups.is_empty() {
+        let mut c = vec![B::Hi("keys", tr("Copies of the same file").into()), B::T(tr("Picking a set selects all copies but the oldest.").into(), Mood::Dim)];
+        for (i, g) in s.dups.iter().enumerate().take(8) {
+            let on = cleanview::extras(g, true).iter().all(|p| m.c_sel.contains(p));
+            c.push(B::Row(format!("{}{} ×{}", mark(on), g.files[0].name(), g.files.len()), trf("{} wasted", &[&metric::bytes(g.wasted() as f64)]), Act::Sel(200 + i), false, Mood::Plain));
+        }
+        cards.push(c);
+    }
+    drop(s);
+    stack(ui, x, y, w, &cards)
+}
+
 // ---------------------------------------------------------------- performance, details, timeline
 
 pub const PERF_TABS: &[&str] = &["Processor", "Memory", "Graphics", "Storage", "Network", "Power & heat"];
@@ -829,6 +992,27 @@ pub fn button(m: &mut M, id: &'static str) {
             startup_apply(m);
         }
         "perf0" | "perf1" | "perf2" | "perf3" | "perf4" | "perf5" => m.perf_tab = id[4..].parse().unwrap_or(0),
+        "c_scan" => {
+            m.clean_started = true;
+            m.c_sel.clear();
+            m.c_confirm = false;
+            neri_monitor_core::cleanup::start(&m.clean, neri_monitor_core::cleanup::ScanOptions { min_size: 50 << 20, dup_min: 5 << 20, include_hidden: false }, m.clean_cancel.clone());
+        }
+        "c_stop" => m.clean_cancel.store(true, std::sync::atomic::Ordering::Relaxed),
+        "c_clear" => m.c_sel.clear(),
+        "c_trash" => m.c_confirm = true,
+        "c_no" => m.c_confirm = false,
+        "c_yes" => {
+            m.c_confirm = false;
+            let msg = {
+                let mut s = m.clean.lock().unwrap();
+                let p = cleanview::plan(&s, &m.c_sel);
+                let o = cleanview::apply(&mut s, &p);
+                if o.failed.is_empty() { trf("Moved {} item(s) to the Trash ({}). Restore them from the Trash if needed.", &[&o.ok.to_string(), &metric::bytes(p.bytes as f64)]) } else { trf("Moved {}; {} could not be moved: {}", &[&o.ok.to_string(), &o.failed.len().to_string(), &o.failed[0]]) }
+            };
+            m.c_sel.clear();
+            m.toast(msg);
+        }
         "p_group" => {
             m.p_group = !m.p_group;
             m.sel = None;

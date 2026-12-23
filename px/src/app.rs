@@ -377,7 +377,7 @@ impl App {
             PointerEventKind::Motion { .. } => {
                 self.v.ptr = Some((x, y));
                 let z = self.zone_at(x, y);
-                self.set_cursor(if matches!(z.map(|z| z.act), Some(Act::Tab(_) | Act::Btn(_) | Act::Pick(_) | Act::Ask(_))) { Shape::Pointer } else { Shape::Default });
+                self.set_cursor(if matches!(z.map(|z| z.act), Some(Act::Tab(_) | Act::Btn(_) | Act::Pick(_) | Act::Ask(_) | Act::Sel(_))) { Shape::Pointer } else { Shape::Default });
                 self.dirty = true;
             }
             PointerEventKind::Press { button, .. } => {

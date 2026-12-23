@@ -68,6 +68,11 @@ fn shot(args: &[String]) -> i32 {
         if slug == "investigate" {
             pages::ask(&mut m, 0);
         }
+        if slug == "cleanup" {
+            m.clean = std::sync::Arc::new(std::sync::Mutex::new(demo_scan()));
+            m.c_sel.insert(std::path::PathBuf::from("/home/demo/Videos/holiday.mkv"));
+            m.c_confirm = std::env::var("NERI_SHOT_CONFIRM").is_ok();
+        }
         if slug == "processes" {
             m.sel = m.snap.as_ref().and_then(|s| s.procs.iter().find(|p| p.pid as u32 == std::process::id()).map(|p| p.pid as usize));
         }
@@ -98,4 +103,19 @@ fn shot(args: &[String]) -> i32 {
         println!("no translation: {k:?}");
     }
     0
+}
+
+/// a made-up scan result for the Cleanup picture: the real scan reads the person's home folder, and a picture should not show its file names
+fn demo_scan() -> neri_monitor_core::cleanup::ScanState {
+    use neri_monitor_core::cleanup::*;
+    let fe = |p: &str, size: u64, k: FileKind| FileEntry { path: std::path::PathBuf::from(p), size, modified: 1_700_000_000, kind: k, inode: 0 };
+    ScanState {
+        done: true,
+        files_seen: 183_204,
+        bytes_seen: 96 << 30,
+        files: vec![fe("/home/demo/Videos/holiday.mkv", 4 << 30, FileKind::Video), fe("/home/demo/Downloads/installer.iso", 2 << 30, FileKind::Other), fe("/home/demo/Pictures/raw-1.cr2", 80 << 20, FileKind::Other)],
+        dups: vec![DupGroup { size: 300 << 20, files: vec![fe("/home/demo/a/clip.mp4", 300 << 20, FileKind::Video), fe("/home/demo/b/clip copy.mp4", 300 << 20, FileKind::Video)], fingerprint: "x".into() }],
+        caches: vec![CacheItem { label: "Browser cache".into(), path: std::path::PathBuf::from("/home/demo/.cache/browser"), size: 1 << 30, note: String::new(), safe: true, action: CacheAction::ContentsToTrash }],
+        ..Default::default()
+    }
 }

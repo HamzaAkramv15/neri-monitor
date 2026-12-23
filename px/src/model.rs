@@ -22,6 +22,8 @@ pub enum Act {
     /// a row of the list on the page (an index)
     Pick(usize),
     Ask(usize),
+    /// toggle an item of the Cleanup page in the selection (an index; see `pages::clean_select`)
+    Sel(usize),
 }
 
 impl neri_px::ui::Action for Act {
@@ -94,6 +96,12 @@ pub struct M {
     pub s_confirm: bool,
     /// the Performance page: the tab, and the graphics devices (looked up every ten seconds, the name file is large)
     pub perf_tab: usize,
+    /// the Cleanup page: the scan (a thread fills it), the way to stop it, what is selected, and the Trash question waiting for a yes
+    pub clean: neri_monitor_core::cleanup::ScanRef,
+    pub clean_cancel: Arc<std::sync::atomic::AtomicBool>,
+    pub clean_started: bool,
+    pub c_sel: std::collections::BTreeSet<std::path::PathBuf>,
+    pub c_confirm: bool,
     pub gpus: Option<(Instant, Vec<neri_monitor_core::collect::gpu::Info>)>,
 }
 
@@ -139,6 +147,11 @@ impl M {
             s_chip: None,
             s_confirm: false,
             perf_tab: 0,
+            clean: Default::default(),
+            clean_cancel: Default::default(),
+            clean_started: false,
+            c_sel: Default::default(),
+            c_confirm: false,
             gpus: None,
         }
     }
@@ -214,13 +227,16 @@ impl M {
             self.toast = None;
             changed = true;
         }
-        changed || self.tab == 0 || self.tab == 3 || self.tab == 4
+        // the scan fills its lists in a thread: keep drawing while it runs
+        let scanning = self.tab == 11 && self.clean.lock().map(|s| s.running).unwrap_or(false);
+        changed || scanning || self.tab == 0 || self.tab == 3 || self.tab == 4
     }
 
     pub fn goto(&mut self, tab: usize) {
         self.tab = tab.min(TABS.len() - 1);
         self.sel = None;
         self.s_confirm = false;
+        self.c_confirm = false;
         self.answer = None;
     }
 
@@ -240,6 +256,7 @@ impl M {
             Act::Btn(b) => self.btn(b),
             Act::Pick(i) => self.sel = if self.sel == Some(i) { None } else { Some(i) },
             Act::Ask(i) => crate::pages::ask(self, i),
+            Act::Sel(i) => crate::pages::clean_select(self, i),
             Act::Block | Act::Bg => {}
         }
     }
