@@ -35,6 +35,7 @@ pub mod startctl;
 pub mod store;
 pub mod volumes;
 pub mod why;
+pub mod words;
 
 #[cfg(test)]
 mod tests {

@@ -107,31 +107,11 @@ pub fn take_request(ctx: &eframe::egui::Context) -> Option<Req> {
     r
 }
 
-/// the sentence under the verdict, in the current language: what is the matter (the findings that cause it) or that nothing needs doing
-pub fn verdict_sub(v: &crate::diagnostics::Verdict) -> String {
-    use crate::diagnostics::Sev;
-    use crate::i18n::{tr, trf};
-    match v.sev {
-        Sev::Good if v.notes == 0 => tr("Everything we looked at is in a normal range.").to_string(),
-        Sev::Good | Sev::Note => trf("{} small thing(s) are worth knowing about. Nothing needs doing.", &[&v.notes.to_string()]),
-        _ => {
-            let why: Vec<String> = v.reasons.iter().map(|r| tr(&r.1).to_lowercase()).collect();
-            trf("Because: {}.", &[&why.join("; ")])
-        }
-    }
-}
+pub use neri_monitor_core::words::{load_word_cap, verdict_sub};
 
-/// the shared memory verdict for the live numbers: what every page shows about "is memory a problem" comes from here
+/// the shared memory verdict for the live numbers (the logic is in the core, shared with the other front-end)
 pub fn memory_verdict(c: &Ctx) -> neri_monitor_core::memstate::MemVerdict {
-    use neri_monitor_core::diagnostics::MemPressure;
-    let s = c.snap;
-    neri_monitor_core::memstate::assess(&neri_monitor_core::memstate::MemInput {
-        total: s.mem_total,
-        available: s.mem_avail,
-        swap_total: s.swap_total,
-        swap_used: s.swap_used,
-        pressure: MemPressure { swap_out_bps: s.swap_out_bps.map(|_| History::avg(&c.hist.swap_out, 30)), psi_some: s.psi_mem.map(|p| p.0), psi_full: s.psi_mem.map(|p| p.1) },
-    })
+    neri_monitor_core::words::memory_verdict(c.snap, c.hist)
 }
 
 /// the colour a memory figure gets: from the verdict, never from how full the memory looks
@@ -152,28 +132,11 @@ pub struct Focus {
     pub reason: String,
 }
 
-/// ONE vocabulary for how much of the computer something uses, everywhere (Overview, Processes, Performance): resting, light, moderate, heavy. `pct` is the share of the
-/// whole computer's processing power, 0 to 100.
+/// the load word with the colour of its severity
 pub fn load_word(pct: f32) -> (&'static str, eframe::egui::Color32) {
-    if pct < 3.0 {
-        ("resting", crate::theme::c_good())
-    } else if pct < 20.0 {
-        ("light", crate::theme::c_good())
-    } else if pct < 50.0 {
-        ("moderate", crate::theme::c_warn())
-    } else {
-        ("heavy", crate::theme::c_bad())
-    }
-}
-
-/// the same four words, capitalised, for a tile's headline
-pub fn load_word_cap(pct: f32) -> &'static str {
-    match load_word(pct).0 {
-        "resting" => "Resting",
-        "light" => "Light",
-        "moderate" => "Moderate",
-        _ => "Heavy",
-    }
+    use neri_monitor_core::diagnostics::Sev;
+    let (w, sev) = neri_monitor_core::words::load_word(pct);
+    (w, match sev { Sev::Good | Sev::Note => crate::theme::c_good(), Sev::Warn => crate::theme::c_warn(), Sev::Bad => crate::theme::c_bad() })
 }
 
 const FOCUS_ID: &str = "neri_monitor_focus";

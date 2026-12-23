@@ -32,19 +32,7 @@ pub fn neri_desktop_present(c: &Ctx) -> bool {
     answers && c.snap.procs.iter().any(|p| p.name == "neri-shell")
 }
 
-/// the first sentence of an explanation: a beginner needs what is the matter, not the command that fixes it
-pub fn first_sentence(s: &str) -> String {
-    let t = s.trim();
-    let mut end = t.len();
-    for (i, _) in t.match_indices(|c| c == '.' || c == '!' || c == '?') {
-        let rest = &t[i + 1..];
-        if rest.is_empty() || rest.starts_with(' ') {
-            end = i + 1;
-            break;
-        }
-    }
-    t[..end].to_string()
-}
+pub use neri_monitor_core::words::first_sentence;
 
 /// The Neri desktop's own findings, kept apart from the computer's verdict: a separate card, below it, only on a Neri desktop, in plain words. What the desktop says is
 /// shown (what is the matter and why, in its own sentence), never just a command to run.
