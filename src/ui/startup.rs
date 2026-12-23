@@ -43,19 +43,7 @@ fn hash_unit(u: &str) -> u64 {
     h.finish()
 }
 
-fn reason_short(u: &neri_monitor_core::linux::FailedUnit) -> String {
-    match u.result.as_str() {
-        "exit-code" => match u.exit_status {
-            Some(c) => format!("Stopped with an error (code {c})"),
-            None => "Stopped with an error".into(),
-        },
-        "signal" | "core-dump" => "Crashed".into(),
-        "timeout" => "Timed out".into(),
-        "start-limit-hit" => "Failed too often".into(),
-        "" => "Failed".into(),
-        o => format!("Failed ({o})"),
-    }
-}
+use neri_monitor_core::startview::reason_short;
 
 /// the failed services: their own list (with the reason and the log), because "running or not" says nothing about them
 fn failed_view(ui: &mut Ui, c: &Ctx, st: &mut StartState, level: Level) {

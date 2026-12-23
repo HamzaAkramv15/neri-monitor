@@ -13,6 +13,9 @@ use neri_monitor_core::classify;
 use neri_monitor_core::data::ProcInfo;
 use neri_monitor_core::knowledge::Kind;
 use neri_monitor_core::proclist::{self, KindFilter, SortBy};
+use neri_monitor_core::checkup;
+use neri_monitor_core::startctl;
+use neri_monitor_core::startview::{self, Chip};
 use neri_monitor_core::words;
 
 use crate::kit::*;
@@ -54,7 +57,9 @@ pub fn page(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
         4 => details(ui, m, x, y, w),
         5 => timeline(ui, m, x, y, w),
         6 => investigate(ui, m, x, y, w),
+        7 => startup(ui, m, x, y, w),
         10 => hardware(ui, m, x, y, w),
+        13 => checkup(ui, m, x, y, w),
         14 => settings(ui, m, x, y, w),
         _ => classic(ui, m, x, y, w),
     }
@@ -319,6 +324,155 @@ fn processes(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     stack(ui, x, y, w, &cards)
 }
 
+// ---------------------------------------------------------------- startup
+
+/// the chip in force: the person's choice, else the failed ones when there are any, else the apps
+pub fn startup_chip(m: &M) -> Chip {
+    m.s_chip.unwrap_or(if !m.slow.failed.is_empty() { Chip::Failed } else { Chip::Apps })
+}
+
+fn startup(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("Startup & Services"), &tr("What starts by itself when you log in. Your own apps and services can be switched off and on here; the computer's own are only explained."));
+    if !m.slow.ready {
+        return y + card(ui, x, y, w, &[B::T(tr("Reading startup items...").into(), Mood::Dim)]);
+    }
+    let (apps, services, system) = startview::counts(&m.slow.startup);
+    let chip = startup_chip(m);
+    let mut defs: Vec<(Chip, String, &'static str)> = vec![];
+    if !m.slow.failed.is_empty() {
+        defs.push((Chip::Failed, format!("{} ({})", tr("Failed"), m.slow.failed.len()), "s_k_failed"));
+    }
+    defs.push((Chip::Apps, format!("{} ({})", tr("Apps"), apps), "s_k_apps"));
+    defs.push((Chip::Services, format!("{} ({})", tr("Services you added"), services), "s_k_services"));
+    defs.push((Chip::System, format!("{} ({})", tr("System"), system), "s_k_system"));
+    defs.push((Chip::All, format!("{} ({})", tr("All"), apps + services + system), "s_k_all"));
+    let chips: Vec<(String, Act, Tone, bool)> = defs.into_iter().map(|(c, l, id)| (l, Act::Btn(id), if c == chip { Tone::Primary } else { Tone::Plain }, true)).collect();
+    let mut cards = vec![vec![B::Btns(chips)]];
+    let mut list = vec![B::Hi("power", tr("What starts with your login").into())];
+    if chip == Chip::Failed {
+        let failed = startview::failed_sorted(&m.slow.failed);
+        for (i, f) in failed.iter().enumerate().take(40) {
+            list.push(B::Row(f.title.clone(), tr(&startview::reason_short(f)).to_string(), Act::Pick(i), m.sel == Some(i), Mood::Warn));
+        }
+        if let Some(f) = m.sel.and_then(|i| failed.get(i)) {
+            let cmd = format!("journalctl {}-u {} -n 50", if f.user { "--user " } else { "" }, f.unit);
+            cards.push(vec![
+                B::H(f.title.clone()),
+                B::Kv(tr("Whose").into(), tr(if f.user { "Yours" } else { "The computer's" }).into(), Mood::Plain),
+                B::T(neri_monitor_core::linux::explain_failure(f), Mood::Plain),
+                B::T(trf("To read what it said, run: {}", &[&cmd]), Mood::Dim),
+                B::T(tr("This page only explains a failed service. Nothing is restarted from here.").into(), Mood::Dim),
+            ]);
+        }
+    } else {
+        let items = startview::list(&m.slow.startup, chip, "");
+        if items.is_empty() {
+            list.push(B::T(tr(match chip { Chip::Apps => "No apps are set to start with your login. Nothing to turn off here.", Chip::Services => "You have not added any background services of your own.", _ => "Nothing matches." }).into(), Mood::Dim));
+        }
+        for (i, it) in items.iter().enumerate().take(40) {
+            let right = if it.disabled { tr("Off").to_string() } else if it.running_pid.is_some() { tr("Running now").to_string() } else { String::new() };
+            list.push(B::Row(it.label.clone(), right, Act::Pick(i), m.sel == Some(i), if it.disabled { Mood::Dim } else { Mood::Plain }));
+        }
+        if let Some(it) = m.sel.and_then(|i| items.get(i)) {
+            let plan = startctl::plan(it);
+            let off = !it.disabled;
+            let mut c = vec![B::H(it.label.clone()), B::Kv(tr("Kind").into(), tr(startview::owner(it)).into(), Mood::Plain), B::Kv(tr("Starts").into(), tr(startview::when(it)).into(), Mood::Plain), B::Kv(tr("Running now").into(), tr(if it.running_pid.is_some() { "Yes" } else { "No" }).into(), Mood::Plain)];
+            if !it.program.is_empty() {
+                c.push(B::Kv(tr("Program").into(), it.program.clone(), Mood::Dim));
+            }
+            c.push(B::Gap(4));
+            match (&plan, m.s_confirm) {
+                (startctl::Plan::No(why), _) => c.push(B::T(tr(why).into(), Mood::Dim)),
+                (_, false) => c.push(B::Btns(vec![(tr(if off { "Turn off at login…" } else { "Turn on at login…" }).into(), Act::Btn("s_toggle"), Tone::Plain, true)])),
+                (_, true) => {
+                    c.push(B::T(tr(&startctl::describe(&plan, off)).into(), Mood::Warn));
+                    c.push(B::Btns(vec![(tr(if off { "Turn off" } else { "Turn on" }).into(), Act::Btn("s_yes"), Tone::Danger, true), (tr("Cancel").into(), Act::Btn("s_no"), Tone::Plain, true)]));
+                }
+            }
+            c.push(B::T(tr("Nothing is switched off or restarted without your yes.").into(), Mood::Dim));
+            cards.push(c);
+        }
+    }
+    cards.push(list);
+    stack(ui, x, y, w, &cards)
+}
+
+/// act on the selected startup item (after the person's yes)
+fn startup_apply(m: &mut M) {
+    let chip = startup_chip(m);
+    let Some(i) = m.sel else { return };
+    let items = startview::list(&m.slow.startup, chip, "");
+    let Some(it) = items.get(i) else { return };
+    let plan = startctl::plan(it);
+    let turn_off = !it.disabled;
+    let msg = match startctl::apply(&plan, turn_off) {
+        Ok(t) => t,
+        Err(e) => e,
+    };
+    m.toast(msg);
+}
+
+// ---------------------------------------------------------------- check-up
+
+fn checkup(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("Check-up"), &tr("The computer's checks, worst first. Pick one for what was measured and what to do."));
+    let v = neri_monitor_core::diagnostics::verdict(&m.findings);
+    let (att, good) = checkup::split(&m.findings);
+    let (tpl, n) = checkup::summary(checkup::todo_count(&m.findings));
+    let line = match n { Some(n) => trf(tpl, &[&n.to_string()]), None => tr(tpl).to_string() };
+    let head = vec![B::Hi("check", format!("{} · {}/100", tr(v.head), v.score)), B::T(line, sev_mood(v.sev)), B::Btns(vec![(tr("Why is my computer slow?").into(), Act::Ask(0), Tone::Primary, true)])];
+    let mut list = vec![B::H(trf("{} to look at", &[&att.len().to_string()]))];
+    let mut detail: Option<Vec<B>> = None;
+    for (i, c) in att.iter().enumerate() {
+        list.push(B::Row(c.title.clone(), tr(checkup::sev_word(c.sev)).to_string(), Act::Pick(i), m.sel == Some(i), sev_mood(c.sev)));
+        if m.sel == Some(i) {
+            detail = Some(check_detail(c));
+        }
+    }
+    if att.is_empty() {
+        list.push(B::T(tr("Nothing needs doing.").into(), Mood::Good));
+    }
+    let mut ok = vec![B::H(trf("{} checks are fine", &[&good.len().to_string()]))];
+    for (j, c) in good.iter().enumerate() {
+        let k = 1000 + j;
+        ok.push(B::Row(c.title.clone(), tr("All good").to_string(), Act::Pick(k), m.sel == Some(k), Mood::Good));
+        if m.sel == Some(k) {
+            detail = Some(check_detail(c));
+        }
+    }
+    let mut cards = vec![head];
+    if let Some(d) = detail {
+        cards.push(d);
+    }
+    cards.push(list);
+    cards.push(ok);
+    stack(ui, x, y, w, &cards)
+}
+
+fn check_detail(c: &neri_monitor_core::diagnostics::Check) -> Vec<B> {
+    let mut d = vec![B::H(c.title.clone()), B::T(c.short.clone(), Mood::Plain)];
+    if !c.b.is_empty() {
+        d.push(B::T(c.b.clone(), Mood::Dim));
+    }
+    if !c.measured.is_empty() {
+        d.push(B::Kv(tr("Measured").into(), c.measured.clone(), Mood::Plain));
+        d.push(B::Kv(tr("Normal").into(), c.normal.clone(), Mood::Dim));
+    }
+    for (name, val) in c.offenders.iter().take(4) {
+        d.push(B::Kv(name.clone(), val.clone(), Mood::Plain));
+    }
+    if !c.steps.is_empty() {
+        d.push(B::H(tr("What to do").into()));
+        for st in c.steps.iter().take(5) {
+            d.push(B::T(format!("•  {st}"), Mood::Plain));
+        }
+    }
+    for l in checkup::evidence_lines(c).into_iter().take(4) {
+        d.push(B::T(l, Mood::Dim));
+    }
+    d
+}
+
 // ---------------------------------------------------------------- performance, details, timeline
 
 fn performance(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
@@ -549,6 +703,17 @@ pub fn button(m: &mut M, id: &'static str) {
         }
     };
     match id {
+        "s_k_failed" | "s_k_apps" | "s_k_services" | "s_k_system" | "s_k_all" => {
+            m.s_chip = Some(match id { "s_k_failed" => Chip::Failed, "s_k_services" => Chip::Services, "s_k_system" => Chip::System, "s_k_all" => Chip::All, _ => Chip::Apps });
+            m.sel = None;
+            m.s_confirm = false;
+        }
+        "s_toggle" => m.s_confirm = true,
+        "s_no" => m.s_confirm = false,
+        "s_yes" => {
+            m.s_confirm = false;
+            startup_apply(m);
+        }
         "p_group" => {
             m.p_group = !m.p_group;
             m.sel = None;

@@ -4,6 +4,7 @@
 
 pub mod anomaly;
 pub mod changes;
+pub mod checkup;
 pub mod classify;
 pub mod cleanup;
 pub mod collect;
@@ -33,6 +34,7 @@ pub mod recorder;
 pub mod report;
 pub mod state;
 pub mod startctl;
+pub mod startview;
 pub mod store;
 pub mod volumes;
 pub mod why;

@@ -89,6 +89,9 @@ pub struct M {
     pub p_group: bool,
     pub p_kind: Option<neri_monitor_core::proclist::KindFilter>,
     pub p_sort: neri_monitor_core::proclist::SortBy,
+    /// the Startup page: the chip, and a switch waiting for the person's yes
+    pub s_chip: Option<neri_monitor_core::startview::Chip>,
+    pub s_confirm: bool,
 }
 
 impl M {
@@ -130,6 +133,8 @@ impl M {
             p_group: true,
             p_kind: None,
             p_sort: neri_monitor_core::proclist::SortBy::Cpu,
+            s_chip: None,
+            s_confirm: false,
         }
     }
 
@@ -210,6 +215,7 @@ impl M {
     pub fn goto(&mut self, tab: usize) {
         self.tab = tab.min(TABS.len() - 1);
         self.sel = None;
+        self.s_confirm = false;
         self.answer = None;
     }
 
