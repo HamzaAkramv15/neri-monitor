@@ -53,7 +53,7 @@ Light and dark follow your Neri style files, and the window works from about 560
 
 ## Languages
 
-English, Russian and Brazilian Portuguese, on the language the desktop is set to (the same choice every Neri program uses). The tables are `src/i18n_ru.rs` and `src/i18n_pt_br.rs`. `NERI_MONITOR_TOUR=out.txt NERI_MONITOR_LANG=ru neri-monitor` visits every page at every level and writes the labels that had no translation.
+English, Russian and Brazilian Portuguese, on the language the desktop is set to (the same choice every Neri program uses). The tables are `core/src/i18n_ru.rs` and `core/src/i18n_pt_br.rs` (shared by the window and the Neri-look front-end). `NERI_MONITOR_TOUR=out.txt NERI_MONITOR_LANG=ru neri-monitor` visits every page at every level and writes the labels that had no translation.
 
 ## Keys
 

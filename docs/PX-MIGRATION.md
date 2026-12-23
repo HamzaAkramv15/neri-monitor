@@ -1,0 +1,32 @@
+# Moving to one front-end (the Neri look)
+
+Decision (owner, 2026-12-22): the egui front-end (`src/`, crate `neri-monitor`) is retired. The front-end drawn with neri-px (`px/`, crate `neri-monitor-px`) becomes the only app and takes the name `neri-monitor`. This file is the comparison and the order of work. Work is in small steps; the installed app is never changed until the new one covers every page.
+
+## What each front-end has (2026-12-23)
+
+| Page | egui (`src/ui/`) | px (`px/src/pages.rs`) | Gap |
+|---|---|---|---|
+| Overview | 564 lines: verdict + reasons, 4 tiles with "Why?", sparklines, top programs linking to Processes, Neri desktop findings card, 3 views | verdict, tiles, top programs, first findings; one level only | levels 2 and 3, "Why?", links into Processes, sparklines |
+| Health (Check-up) | 511: checks, desktop findings with doctor rows, snooze, snapshots, report export, "Show me in" | basic list of findings | doctor rows, snooze, restore, report, "Show me" |
+| Processes | 1200: grouped/flat table, search, sort, class filters (app/system/service/helper/CLI/unknown), classification evidence, package owner, lineage, PSS, I/O, columns by level, actions with a policy | top 40 by processor, selection card, 5 actions with the policy | grouping, search, sort, filters, evidence, columns, per-process history |
+| Performance | 493 + Graphics 265: six tabs (CPU per core, memory, graphics, storage, network, power and heat) | one page of summary cards | tabs, per-core, graphics devices, power and heat detail |
+| Details | 161: every reading with id and source | list | filter by group |
+| Timeline | 276: what changed, events on one axis | list of changes | axis chart |
+| Investigate | 379: eight investigations, answer with evidence, ruled out, confidence | ask + answer cards | parity needs checking |
+| Startup | 543: autostart and services, why each starts, switch on/off with confirm | not drawn (button opens classic window) | whole page |
+| Storage | 232 | not drawn | whole page |
+| Network | 345 + endpoints | not drawn | whole page |
+| Hardware | 64 | list | small |
+| Cleanup | 753: duplicates, old files, confirm dialog | not drawn | whole page (also needs the scan state machine) |
+| History | 391: charts, lowest/average/highest, episodes, crashes, record switch | settings only (record switch, keep days, export, forget) | charts |
+| Diagnostics | 691: all checks, readings and where each comes from | not drawn | whole page |
+| Settings (prefs) | 147 | record switch, keep days | host for the network test |
+| Glossary window, 3 views (1 2 3), gauges, line charts, tables | `widgets.rs`, `table.rs`, `glossary.rs` | `kit.rs` has cards, bars and rows; no table, no line chart, no glossary | widgets |
+| Languages | English keys + ru and pt-BR tables (`i18n*.rs`, 930 entries each) | English only, no tables | now shared from `core` |
+| Screen reader names, keyboard | egui accesskit | `a11y` feature of neri-px | check per page |
+
+`--collect` (the background recorder) lives in `src/main.rs`; px must take it over before the egui crate goes.
+
+## Order of work
+
+1. This comparison. 2. Move non-UI logic into `core/` (language tables and `tr`, verdict sentence, memory verdict, load words, first sentence, date helpers), with tests. 3. px pages: Overview and Processes first, then Performance, Health, Startup, History, the rest. Each page gets an offscreen picture (`neri-monitor-px shot -o DIR`) in en, ru and pt-BR, and a test for its data. 4. Only when every page is drawn: rename px to `neri-monitor`, remove `src/` and eframe, update `install.sh` and `packaging/`. The shell's installer and `modules.lock` still name the old pair and are changed by the main session.

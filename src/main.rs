@@ -1,10 +1,8 @@
+mod i18n { pub use neri_monitor_core::i18n::*; }
 pub use neri_monitor_core::{cleanup, crashes, data, diagnostics, history, knowledge, level, linux, neri, report, state, why};
 mod app;
 mod drive;
 mod glossary;
-mod i18n;
-mod i18n_pt_br;
-mod i18n_ru;
 mod icons;
 mod table;
 mod theme;
