@@ -17,15 +17,7 @@ use crate::level::{self, Level};
 use crate::theme::*;
 use crate::widgets::*;
 
-struct Episode {
-    start: u64,
-    end: u64,
-    peak_cpu: f32,
-    peak_mem: f32,
-    cause: String,
-    culprit: String,
-    start_str: String,
-}
+use neri_monitor_core::histview::{episodes, range_secs, Episode};
 
 pub struct HistoryState {
     range: usize,
@@ -40,67 +32,6 @@ impl Default for HistoryState {
     fn default() -> Self {
         HistoryState { range: 1, filter: 0, msg: None, goto_settings: false, cache_key: (usize::MAX, 0), episodes: vec![] }
     }
-}
-
-fn range_secs(r: usize) -> u64 {
-    [3600, 86_400, 7 * 86_400][r.min(2)]
-}
-
-fn episodes(v: &[&Sample]) -> Vec<Episode> {
-    let mut out: Vec<Episode> = Vec::new();
-    let mut cur: Option<(u64, u64, f32, f32, HashMap<String, u32>, HashMap<String, u32>, bool, bool)> = None;
-    let flush = |cur: &mut Option<(u64, u64, f32, f32, HashMap<String, u32>, HashMap<String, u32>, bool, bool)>, out: &mut Vec<Episode>| {
-        if let Some((start, end, pc, pm, cpu_apps, mem_apps, hot, memslow)) = cur.take() {
-            let top_of = |m: &HashMap<String, u32>| m.iter().max_by_key(|(_, c)| **c).map(|(k, _)| k.clone()).unwrap_or_default();
-            let (cause, culprit) = if hot {
-                ("the computer was overheating and slowed itself down".to_string(), top_of(&cpu_apps))
-            } else if memslow {
-                let c = top_of(&mem_apps);
-                (format!("memory was nearly full ({} held the most)", c), c)
-            } else {
-                let c = top_of(&cpu_apps);
-                (format!("{} used most of the processor", c), c)
-            };
-            out.push(Episode { start, end, peak_cpu: pc, peak_mem: pm, cause, culprit, start_str: String::new() });
-        }
-    };
-    for s in v {
-        let slow = s.cpu >= 85.0 || s.short_of_memory() || s.limit < 100;
-        if !slow {
-            if let Some(c) = &cur {
-                if s.ts.saturating_sub(c.1) > 180 {
-                    flush(&mut cur, &mut out);
-                }
-            }
-            continue;
-        }
-        match cur.as_mut() {
-            Some(c) if s.ts.saturating_sub(c.1) <= 180 => {
-                c.1 = s.ts;
-                c.2 = c.2.max(s.cpu);
-                c.3 = c.3.max(s.mem);
-                *c.4.entry(s.top_cpu.clone()).or_default() += 1;
-                *c.5.entry(s.top_mem.clone()).or_default() += 1;
-                c.6 |= s.limit < 100;
-                c.7 |= s.short_of_memory();
-            }
-            _ => {
-                flush(&mut cur, &mut out);
-                let mut ca = HashMap::new();
-                let mut ma = HashMap::new();
-                *ca.entry(s.top_cpu.clone()).or_default() += 1;
-                *ma.entry(s.top_mem.clone()).or_default() += 1;
-                cur = Some((s.ts, s.ts, s.cpu, s.mem, ca, ma, s.limit < 100, s.short_of_memory()));
-            }
-        }
-    }
-    flush(&mut cur, &mut out);
-    out.reverse();
-    out.truncate(12);
-    for e in out.iter_mut() {
-        e.start_str = history::stamp(e.start);
-    }
-    out
 }
 
 pub fn show(ui: &mut Ui, c: &Ctx, st: &mut HistoryState) {
@@ -353,13 +284,7 @@ fn crashes(ui: &mut Ui, c: &Ctx, st: &mut HistoryState) {
         ui.add_space(S1);
         let list: Vec<&crate::data::CrashReport> = all
             .iter()
-            .filter(|r| match st.filter {
-                1 => matches!(r.kind, CrashKind::AppCrash | CrashKind::UserFault),
-                2 => r.kind == CrashKind::Jetsam,
-                3 => r.kind == CrashKind::KernelPanic,
-                4 => matches!(r.kind, CrashKind::CpuResource | CrashKind::DiskWrites | CrashKind::Hang | CrashKind::Other),
-                _ => true,
-            })
+            .filter(|r| neri_monitor_core::histview::crash_matches(r.kind, st.filter))
             .collect();
         dim(ui, crate::i18n::trf("{} reports in the last 30 days", &[&list.len().to_string()]));
         egui::ScrollArea::vertical().id_salt("crash_scroll").max_height(520.0).auto_shrink([false, false]).show(ui, |ui| {

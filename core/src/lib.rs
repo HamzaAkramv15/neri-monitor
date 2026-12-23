@@ -13,6 +13,7 @@ pub mod crashes;
 pub mod data;
 pub mod diagnostics;
 pub mod events;
+pub mod histview;
 pub mod history;
 pub mod hub;
 pub mod i18n;

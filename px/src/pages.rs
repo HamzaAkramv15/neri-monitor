@@ -19,6 +19,7 @@ use neri_monitor_core::startview::{self, Chip};
 use neri_monitor_core::perfview as perf;
 use neri_monitor_core::cleanview;
 use neri_monitor_core::ioview;
+use neri_monitor_core::histview;
 use neri_monitor_core::words;
 
 use crate::kit::*;
@@ -65,9 +66,10 @@ pub fn page(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
         9 => network(ui, m, x, y, w),
         10 => hardware(ui, m, x, y, w),
         11 => cleanup(ui, m, x, y, w),
+        12 => history(ui, m, x, y, w),
         13 => checkup(ui, m, x, y, w),
         14 => settings(ui, m, x, y, w),
-        _ => classic(ui, m, x, y, w),
+        _ => y,
     }
 }
 
@@ -183,7 +185,7 @@ fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     match &f.health {
         Err(p) => cards.push(vec![B::H("Health".into()), B::T(p.say(), Mood::Dim)]),
         Ok(h) => {
-            let mut c = vec![B::H(format!("Findings ({})", h.findings.len()))];
+            let mut c = vec![B::H(trf("Findings ({})", &[&h.findings.len().to_string()]))];
             if h.findings.is_empty() {
                 c.push(B::T("The desktop reports no problems.".into(), Mood::Good));
             }
@@ -197,7 +199,7 @@ fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
                 if m.sel == Some(i) {
                     c.push(B::T(fi.why.clone(), Mood::Dim));
                     if !fi.fix.is_empty() {
-                        c.push(B::T(format!("Fix: {}", fi.fix), Mood::Plain));
+                        c.push(B::T(trf("Fix: {}", &[&fi.fix]), Mood::Plain));
                     }
                 }
             }
@@ -205,10 +207,10 @@ fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
         }
     }
     if let Ok(d) = &f.doctor {
-        let mut c = vec![B::H(format!("Doctor · {} problem(s)", d.problems))];
+        let mut c = vec![B::H(trf("Doctor · {} problem(s)", &[&d.problems.to_string()]))];
         for s in &d.sections {
             let bad = s.rows.iter().filter(|r| r.st != St::Ok).count();
-            c.push(B::Kv(s.title.clone(), if bad == 0 { "all fine".into() } else { format!("{bad} to look at") }, if bad == 0 { Mood::Good } else { Mood::Warn }));
+            c.push(B::Kv(s.title.clone(), if bad == 0 { tr("all fine").into() } else { trf("{} to look at", &[&bad.to_string()]) }, if bad == 0 { Mood::Good } else { Mood::Warn }));
         }
         cards.push(c);
     }
@@ -637,6 +639,80 @@ fn cleanup(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     stack(ui, x, y, w, &cards)
 }
 
+// ---------------------------------------------------------------- history
+
+fn history(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("History"), &tr("What happened while you were away: slow moments with their cause, the busiest programs, crashes and restarts."));
+    let rec = m.prefs.record;
+    let ranges: Vec<(String, Act, Tone, bool)> = ["Last hour", "Last 24 hours", "Last 7 days"].iter().enumerate().map(|(i, n)| (tr(n).to_string(), Act::Btn(["h_r0", "h_r1", "h_r2"][i]), if m.h_range == i { Tone::Primary } else { Tone::Plain }, true)).collect();
+    let ctl = vec![
+        B::Hi("leaf", tr(if rec { "Recording" } else { "Not recording" }).into()),
+        B::T(tr(if rec { "A sample of the load is written down once a minute, on this computer only." } else { "Nothing is written down until you start recording. The charts show only samples that exist already." }).into(), Mood::Dim),
+        B::Btns(vec![(tr(if rec { "Stop recording" } else { "Start recording" }).into(), Act::Btn("rec"), Tone::Plain, true)]),
+        B::Gap(4),
+        B::Btns(ranges),
+    ];
+    let now = neri_monitor_core::history::epoch_now();
+    let v = histview::in_range(&m.samples, now, m.h_range);
+    let mut cards = vec![ctl];
+    if v.len() < 3 {
+        cards.push(vec![B::Hi("pin", tr("Not enough history yet").into()), B::T(tr("Neri Monitor records one sample per minute while it is open (or all the time if background recording is on). Come back in a few minutes.").into(), Mood::Dim)]);
+    } else {
+        let cpu: Vec<f32> = histview::downsample(&v.iter().map(|s| s.cpu).collect::<Vec<_>>(), 240);
+        let mem: Vec<f32> = histview::downsample(&v.iter().map(|s| s.mem).collect::<Vec<_>>(), 240);
+        let stat = |d: &[f32]| trf("lowest {} · average {} · highest {}", &[&format!("{:.0} %", d.iter().cloned().fold(f32::MAX, f32::min)), &format!("{:.0} %", d.iter().sum::<f32>() / d.len().max(1) as f32), &format!("{:.0} %", d.iter().cloned().fold(0.0, f32::max))]);
+        cards.push(vec![B::Hi("bolt", tr("Processor").into()), B::Chart(cpu.clone(), 100.0, stat(&cpu), Mood::Info), B::Hi("tile", tr("Memory").into()), B::Chart(mem.clone(), 100.0, stat(&mem), Mood::Good)]);
+        let eps = histview::episodes(&v);
+        let mut slow = vec![B::Hi("clock", tr("Slow moments").into())];
+        if eps.is_empty() {
+            slow.push(B::T(tr("No slow moments in this period.").into(), Mood::Good));
+        }
+        for e in eps.iter().take(8) {
+            let mins = ((e.end - e.start) / 60).max(1);
+            slow.push(B::Kv(neri_monitor_core::history::stamp(e.start), trf("for about {} min", &[&mins.to_string()]), Mood::Warn));
+            slow.push(B::T(trf("Your computer was slow because {}.", &[&trf(e.cause_tpl, &[&e.culprit])]), Mood::Dim));
+        }
+        cards.push(slow);
+        let (bc, bm) = histview::busiest(&v);
+        let mut top = vec![B::Hi("term", tr("Busiest programs in this period").into())];
+        for (n, mins, avg) in bc.iter().take(5) {
+            top.push(B::Kv(n.clone(), trf("{} min · avg {}", &[&mins.to_string(), &format!("{avg:.0}%")]), Mood::Plain));
+        }
+        top.push(B::Gap(4));
+        top.push(B::T(tr("Held the most memory").into(), Mood::Dim));
+        for (n, mins, avg) in bm.iter().take(5) {
+            top.push(B::Kv(n.clone(), trf("{} min · avg {}", &[&mins.to_string(), &level::bytes((*avg * 1_048_576.0) as u64)]), Mood::Plain));
+        }
+        cards.push(top);
+    }
+    // crashes and restarts
+    let mut cr = vec![B::Hi("bellx", tr("Crashes and restarts").into())];
+    let sd = &m.slow.shutdown;
+    if sd.checked {
+        cr.push(B::Kv(tr("Last restart").into(), String::new(), Mood::Dim));
+        cr.push(B::T(sd.plain.clone(), Mood::Plain));
+    }
+    let list: Vec<&neri_monitor_core::data::CrashReport> = m.slow.crashes.iter().filter(|r| histview::crash_matches(r.kind, m.h_filter)).collect();
+    if m.slow.crashes.is_empty() {
+        cr.push(B::T(tr("No crash or panic reports in the last 30 days.").into(), Mood::Good));
+    } else {
+        let chips: Vec<(String, Act, Tone, bool)> = histview::CRASH_FILTERS.iter().enumerate().map(|(i, n)| (tr(n).to_string(), Act::Btn(["h_f0", "h_f1", "h_f2", "h_f3", "h_f4"][i]), if m.h_filter == i { Tone::Primary } else { Tone::Plain }, true)).collect();
+        cr.push(B::Btns(chips));
+        cr.push(B::T(trf("{} reports in the last 30 days", &[&list.len().to_string()]), Mood::Dim));
+        for (i, r) in list.iter().enumerate().take(15) {
+            cr.push(B::Row(format!("{} · {}", tr(r.kind.label()), r.headline), r.when.clone(), Act::Pick(i), m.sel == Some(i), Mood::Warn));
+            if m.sel == Some(i) {
+                cr.push(B::T(r.plain.clone(), Mood::Plain));
+                for (k, val) in r.details.iter().take(6) {
+                    cr.push(B::Kv(k.clone(), val.clone(), Mood::Dim));
+                }
+            }
+        }
+    }
+    cards.push(cr);
+    stack(ui, x, y, w, &cards)
+}
+
 // ---------------------------------------------------------------- performance, details, timeline
 
 pub const PERF_TABS: &[&str] = &["Processor", "Memory", "Graphics", "Storage", "Network", "Power & heat"];
@@ -797,7 +873,7 @@ fn details(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
         if rows.is_empty() {
             continue;
         }
-        let mut c = vec![B::H(format!("{name} · {} readings", rows.len()))];
+        let mut c = vec![B::H(trf("{} · {} readings", &[tr(name), &rows.len().to_string()]))];
         for r in rows {
             let mood = match &r.state {
                 State::Ok => Mood::Plain,
@@ -819,7 +895,7 @@ fn timeline(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let (pts, ev) = st.lock().map(|g| (g.series("cpu.load1", now - 3_600_000, now, 200).unwrap_or_default(), g.events(now - 86_400_000, now).unwrap_or_default())).unwrap_or_default();
     let data: Vec<f32> = pts.iter().map(|p| p.avg as f32).collect();
     let max = data.iter().cloned().fold(1.0, f32::max) * 1.1;
-    let mut cards = vec![vec![B::H("Load, last hour".into()), B::Chart(data, max, format!("{} readings", pts.len()), Mood::Info)]];
+    let mut cards = vec![vec![B::H("Load, last hour".into()), B::Chart(data, max, trf("{} readings", &[&pts.len().to_string()]), Mood::Info)]];
     let mut e = vec![B::H("Events, last 24 hours".into())];
     if ev.is_empty() {
         e.push(B::T("None recorded.".into(), Mood::Dim));
@@ -949,8 +1025,8 @@ fn settings(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let rec = m.prefs.record;
     let mut c1 = vec![B::Hi("leaf", "History".into()), B::T("It holds numbers (load, memory, temperatures, battery, disk), the names of the busiest programs and events such as crashes. Nothing is sent anywhere.".into(), Mood::Dim), B::Kv("Recording".into(), if rec { "on".into() } else { "off".into() }, if rec { Mood::Good } else { Mood::Dim }), B::Btns(vec![(if rec { "Turn recording off".into() } else { "Turn recording on".into() }, Act::Btn("rec"), Tone::Primary, true)])];
     c1.push(B::Gap(6));
-    c1.push(B::Kv("Keep for".into(), format!("{} days", m.prefs.keep_days), Mood::Plain));
-    c1.push(B::Btns([7i64, 30, 90, 365].iter().map(|d| (format!("{d} days"), Act::Btn(match d { 7 => "keep7", 30 => "keep30", 90 => "keep90", _ => "keep365" }), if m.prefs.keep_days == *d { Tone::Primary } else { Tone::Plain }, true)).collect()));
+    c1.push(B::Kv("Keep for".into(), trf("{} days", &[&m.prefs.keep_days.to_string()]), Mood::Plain));
+    c1.push(B::Btns([7i64, 30, 90, 365].iter().map(|d| (trf("{} days", &[&d.to_string()]), Act::Btn(match d { 7 => "keep7", 30 => "keep30", 90 => "keep90", _ => "keep365" }), if m.prefs.keep_days == *d { Tone::Primary } else { Tone::Plain }, true)).collect()));
     let mut c2 = vec![B::Hi("folder", "The history file".into()), B::Kv("Readings kept".into(), readings.to_string(), Mood::Plain), B::Kv("Events kept".into(), events.to_string(), Mood::Plain)];
     c2.push(B::Btns(vec![("Export as CSV".into(), Act::Btn("export"), Tone::Plain, true), ("Forget everything".into(), Act::Btn("forget"), Tone::Danger, true)]));
     if m.confirm {
@@ -958,13 +1034,6 @@ fn settings(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
         c2.push(B::Btns(vec![("Erase".into(), Act::Btn("forget_yes"), Tone::Danger, true), ("Cancel".into(), Act::Btn("forget_no"), Tone::Plain, true)]));
     }
     stack(ui, x, y, w, &[c1, c2])
-}
-
-fn classic(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
-    let name = crate::model::TABS[m.tab].0;
-    let y = title(ui, x, y, w, name, "");
-    let c = vec![B::H("Not drawn in the new look yet".into()), B::T(format!("The {name} page is still being moved into the Neri look. It works in the classic window."), Mood::Dim), B::Btns(vec![("Open in the classic window".into(), Act::Btn("classic"), Tone::Primary, true)])];
-    y + card(ui, x, y, w, &c) + GAP
 }
 
 pub fn button(m: &mut M, id: &'static str) {
@@ -1013,6 +1082,11 @@ pub fn button(m: &mut M, id: &'static str) {
             m.c_sel.clear();
             m.toast(msg);
         }
+        "h_r0" | "h_r1" | "h_r2" => m.h_range = id[3..].parse().unwrap_or(1),
+        "h_f0" | "h_f1" | "h_f2" | "h_f3" | "h_f4" => {
+            m.h_filter = id[3..].parse().unwrap_or(0);
+            m.sel = None;
+        }
         "p_group" => {
             m.p_group = !m.p_group;
             m.sel = None;
@@ -1051,10 +1125,6 @@ pub fn button(m: &mut M, id: &'static str) {
             m.confirm = false;
             let ok = m.hub.lock().ok().and_then(|h| h.store.clone()).and_then(|s| s.lock().ok().map(|mut g| g.forget().is_ok())).unwrap_or(false);
             m.toast(if ok { "The history is empty." } else { "Could not erase the history." });
-        }
-        "classic" => {
-            let tab = ["overview", "health", "processes", "performance", "details", "timeline", "investigate", "startup", "storage", "network", "hardware", "cleanup", "history", "diagnostics", "settings"][m.tab];
-            m.fx.push(Fx::Spawn("neri-monitor".into(), vec![("NERI_MONITOR_TAB".into(), tab.into())]));
         }
         _ => {}
     }

@@ -12,6 +12,9 @@ pub use neri_px::{font, gfx, icons};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--collect") {
+        collect_forever();
+    }
     if args.first().map(|s| s.as_str()) == Some("shot") {
         std::process::exit(shot(&args[1..]));
     }
@@ -68,6 +71,14 @@ fn shot(args: &[String]) -> i32 {
         if slug == "investigate" {
             pages::ask(&mut m, 0);
         }
+        if slug == "history" {
+            // made-up samples: a picture should not show what ran on this machine
+            let now = neri_monitor_core::history::epoch_now();
+            m.samples = (0..300u64).map(|i| {
+                let busy = (120..140).contains(&i);
+                neri_monitor_core::history::Sample { ts: now - (300 - i) * 60, cpu: if busy { 93.0 } else { 12.0 + (i % 17) as f32 }, mem: 40.0 + (i / 10) as f32 * 0.3, swap_mb: 0.0, disk_w: 0.0, disk_r: 0.0, net_rx: 0.0, net_tx: 0.0, load1: 1.0, battery: -1, limit: 100, top_cpu: if busy { "video-encoder".into() } else { "browser".into() }, top_cpu_pct: 30.0, top_mem: "browser".into(), top_mem_mb: 900.0, psi: -1.0, swap_out: -1.0 }
+            }).collect();
+        }
         if slug == "cleanup" {
             m.clean = std::sync::Arc::new(std::sync::Mutex::new(demo_scan()));
             m.c_sel.insert(std::path::PathBuf::from("/home/demo/Videos/holiday.mkv"));
@@ -117,5 +128,37 @@ fn demo_scan() -> neri_monitor_core::cleanup::ScanState {
         dups: vec![DupGroup { size: 300 << 20, files: vec![fe("/home/demo/a/clip.mp4", 300 << 20, FileKind::Video), fe("/home/demo/b/clip copy.mp4", 300 << 20, FileKind::Video)], fingerprint: "x".into() }],
         caches: vec![CacheItem { label: "Browser cache".into(), path: std::path::PathBuf::from("/home/demo/.cache/browser"), size: 1 << 30, note: String::new(), safe: true, action: CacheAction::ContentsToTrash }],
         ..Default::default()
+    }
+}
+
+/// The background recorder (`neri-monitor --collect`, run by the systemd user service when the person asked for recording while the window is closed): one tick a minute
+/// through the same recorder the window uses. While a window is open (its heartbeat is fresh) it stays quiet, so the same minute is never written twice.
+fn collect_forever() -> ! {
+    use neri_monitor_core::{data, history, metric::{now_ms, Fs}, recorder::Recorder, store::Store};
+    use std::sync::{Arc, Mutex};
+    let shared: data::SharedRef = Arc::new(Mutex::new(data::Shared::default()));
+    data::spawn(shared.clone(), None);
+    let (store, _aside) = Store::open(&neri_monitor_core::store::default_path(), now_ms() as i64);
+    let mut rec = Recorder::new(store, Fs::real());
+    rec.keep_days = neri_monitor_core::prefs::load().keep_days;
+    let mut tick = 0u64;
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        tick += 1;
+        if let Ok(mut g) = shared.lock() {
+            if let Some(s) = g.snap.clone() {
+                history::append_sample(&history::Sample::from_now(&s, &g.slow));
+            }
+            if g.usage.dirty {
+                g.usage.save();
+            }
+        }
+        if !history::window_open() {
+            rec.tick(now_ms());
+            if tick % 5 == 0 {
+                rec.slow(now_ms(), Some(&neri_monitor_core::neri::fetch()), &[]);
+            }
+        }
+        history::touch_collector_lock();
     }
 }

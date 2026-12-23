@@ -96,6 +96,11 @@ pub struct M {
     pub s_confirm: bool,
     /// the Performance page: the tab, and the graphics devices (looked up every ten seconds, the name file is large)
     pub perf_tab: usize,
+    /// the History page: the minute-by-minute samples, the per-app totals, the range chip, the crash filter
+    pub samples: Vec<neri_monitor_core::history::Sample>,
+    pub usage: neri_monitor_core::history::UsageStore,
+    pub h_range: usize,
+    pub h_filter: usize,
     /// the Cleanup page: the scan (a thread fills it), the way to stop it, what is selected, and the Trash question waiting for a yes
     pub clean: neri_monitor_core::cleanup::ScanRef,
     pub clean_cancel: Arc<std::sync::atomic::AtomicBool>,
@@ -147,6 +152,10 @@ impl M {
             s_chip: None,
             s_confirm: false,
             perf_tab: 0,
+            samples: neri_monitor_core::history::load_samples(14),
+            usage: neri_monitor_core::history::UsageStore::load(),
+            h_range: 1,
+            h_filter: 0,
             clean: Default::default(),
             clean_cancel: Default::default(),
             clean_started: false,
@@ -198,6 +207,20 @@ impl M {
                 m.truncate(10);
                 if let Ok(mut h) = self.hub.lock() {
                     h.feed_procs(c, m);
+                }
+            }
+            // one sample a minute is written down (when the person asked for a history), unless the background program already does it
+            if sq % 60 == 0 && !neri_monitor_core::history::collector_running() && self.prefs.record {
+                let smp = neri_monitor_core::history::Sample::from_now(&s, &self.slow);
+                neri_monitor_core::history::append_sample(&smp);
+                self.samples.push(smp);
+            }
+            if sq % 30 == 0 {
+                if let Ok(g) = self.shared.lock() {
+                    self.usage = g.usage.clone();
+                }
+                if neri_monitor_core::history::collector_running() {
+                    self.samples = neri_monitor_core::history::load_samples(14);
                 }
             }
             self.findings = diagnostics::run(&s, &self.slow, &self.hist, &Thresholds::default());
