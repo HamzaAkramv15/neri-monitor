@@ -92,6 +92,9 @@ pub struct M {
     /// the Startup page: the chip, and a switch waiting for the person's yes
     pub s_chip: Option<neri_monitor_core::startview::Chip>,
     pub s_confirm: bool,
+    /// the Performance page: the tab, and the graphics devices (looked up every ten seconds, the name file is large)
+    pub perf_tab: usize,
+    pub gpus: Option<(Instant, Vec<neri_monitor_core::collect::gpu::Info>)>,
 }
 
 impl M {
@@ -135,6 +138,8 @@ impl M {
             p_sort: neri_monitor_core::proclist::SortBy::Cpu,
             s_chip: None,
             s_confirm: false,
+            perf_tab: 0,
+            gpus: None,
         }
     }
 
@@ -300,4 +305,9 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
         ui.cv.pxbox(r, &neri_px::gfx::BoxStyle::new(t.surface_hi, t.red).shadow(3));
         ui.text_center(crate::kit::BODY, r, s, t.text_hi);
     }
+}
+
+/// how many tabs the Performance page has (the pictures draw each)
+pub fn pages_perf_tabs() -> usize {
+    crate::pages::PERF_TABS.len()
 }

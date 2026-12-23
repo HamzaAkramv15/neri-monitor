@@ -63,6 +63,8 @@ fn shot(args: &[String]) -> i32 {
             continue;
         }
         m.goto(i);
+        for variant in 0..(if slug == "performance" { model::pages_perf_tabs() } else { 1 }) {
+        m.perf_tab = variant;
         if slug == "investigate" {
             pages::ask(&mut m, 0);
         }
@@ -87,9 +89,10 @@ fn shot(args: &[String]) -> i32 {
         for p in &buf {
             rgba.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]);
         }
-        let path = out.join(format!("{slug}.png"));
+        let path = out.join(if slug == "performance" { format!("{slug}-{variant}.png") } else { format!("{slug}.png") });
         let _ = image::save_buffer(&path, &rgba, w as u32, tall as u32, image::ColorType::Rgba8);
         println!("{}", path.display());
+        }
     }
     for k in neri_monitor_core::i18n::take_missed() {
         println!("no translation: {k:?}");

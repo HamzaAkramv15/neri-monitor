@@ -66,7 +66,7 @@ pub fn height(ui: &mut Ui, b: &B, w: i32) -> i32 {
         B::T(s, _) => ui.f.wrap_height(BODY, s, w, 40) + 4,
         B::Kv(..) => lh,
         B::Bar(..) => lh + 4,
-        B::Chart(..) => 96,
+        B::Chart(..) => 112,
         B::Gap(n) => *n,
         B::Btns(_) => 30,
         B::Row(..) => lh + 6,
@@ -177,7 +177,7 @@ fn draw_block(ui: &mut Ui, b: &B, r: R) -> i32 {
                 ui.text_center(BODY, inner, "not enough readings yet", t.text_faint);
             }
             ui.text_in(BODY, R::new(r.x, box_.bottom() + 1, r.w, lh - 6), caption, t.text_faint);
-            96
+            112
         }
         B::Gap(n) => *n,
         B::Btns(list) => {

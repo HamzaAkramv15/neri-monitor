@@ -16,6 +16,7 @@ use neri_monitor_core::proclist::{self, KindFilter, SortBy};
 use neri_monitor_core::checkup;
 use neri_monitor_core::startctl;
 use neri_monitor_core::startview::{self, Chip};
+use neri_monitor_core::perfview as perf;
 use neri_monitor_core::words;
 
 use crate::kit::*;
@@ -475,35 +476,148 @@ fn check_detail(c: &neri_monitor_core::diagnostics::Check) -> Vec<B> {
 
 // ---------------------------------------------------------------- performance, details, timeline
 
+pub const PERF_TABS: &[&str] = &["Processor", "Memory", "Graphics", "Storage", "Network", "Power & heat"];
+
+fn gpu_devices(m: &mut M) -> Vec<neri_monitor_core::collect::gpu::Info> {
+    if let Some((t, v)) = &m.gpus {
+        if t.elapsed() < std::time::Duration::from_secs(10) {
+            return v.clone();
+        }
+    }
+    let fs = metric::Fs::real();
+    let ids = fs.read("usr/share/hwdata/pci.ids").or_else(|_| fs.read("usr/share/misc/pci.ids")).unwrap_or_default();
+    let v = neri_monitor_core::collect::gpu::describe(&fs, &ids);
+    m.gpus = Some((std::time::Instant::now(), v.clone()));
+    v
+}
+
+fn chart_of(q: &std::collections::VecDeque<f32>, max: f32, unit: &str, mood: Mood) -> B {
+    let v: Vec<f32> = q.iter().cloned().collect();
+    B::Chart(v.clone(), max, format!("{} {:.0} {unit}", tr("now"), v.last().copied().unwrap_or(0.0)), mood)
+}
+
 fn performance(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
-    let y = title(ui, x, y, w, "Performance", "Live charts of the last few minutes.");
-    let cpu: Vec<f32> = m.hist.cpu.iter().cloned().collect();
-    let mem: Vec<f32> = m.hist.mem.iter().cloned().collect();
-    let cards = vec![
-        vec![B::Hi("bolt", "Processor".into()), B::Chart(cpu.clone(), (cpu.iter().cloned().fold(0.0, f32::max) * 1.4).clamp(20.0, 100.0), format!("now {:.0} %", cpu.last().copied().unwrap_or(0.0)), Mood::Info)],
-        vec![B::Hi("tile", "Memory".into()), B::Chart(mem.clone(), 100.0, format!("now {:.0} %", mem.last().copied().unwrap_or(0.0)), Mood::Good)],
-    ];
-    let mut y = stack(ui, x, y, w, &cards);
-    if let Some(s) = &m.snap {
-        let mut c = vec![B::Hi("gauge", format!("Cores · {} threads", s.cores.len()))];
-        for (i, v) in s.cores.iter().enumerate() {
-            c.push(B::Bar(format!("core {i}"), v / 100.0, format!("{v:.0} %"), load_mood(*v, 60.0, 85.0)));
+    let y = title(ui, x, y, w, &tr("Performance"), &tr("Live charts of the last few minutes."));
+    let tabs: Vec<(String, Act, Tone, bool)> = PERF_TABS.iter().enumerate().map(|(i, n)| (tr(n).to_string(), Act::Btn(["perf0", "perf1", "perf2", "perf3", "perf4", "perf5"][i]), if m.perf_tab == i { Tone::Primary } else { Tone::Plain }, true)).collect();
+    let mut y = y + card(ui, x, y, w, &[B::Btns(tabs)]) + GAP;
+    let Some(s) = m.snap.clone() else { return y };
+    let cards: Vec<Vec<B>> = match m.perf_tab {
+        0 => {
+            let mut c = vec![B::Hi("bolt", tr("Processor").into()), chart_of(&m.hist.cpu, 100.0, "%", Mood::Info)];
+            if !s.cpu_brand.is_empty() {
+                c.push(B::Kv(tr("Model").into(), s.cpu_brand.clone(), Mood::Plain));
+            }
+            c.push(B::Kv(tr("Load").into(), tr(words::load_word(s.cpu_total).0).to_string(), sev_mood(words::load_word(s.cpu_total).1)));
+            c.push(B::Kv(tr("Clock").into(), format!("{} MHz", s.cpu_freq_mhz), Mood::Plain));
+            if let Some(l) = m.slow.speed_limit {
+                c.push(B::Kv(tr("Speed limit").into(), format!("{l} %"), if l < 100 { Mood::Warn } else { Mood::Plain }));
+            }
+            let mut cores = vec![B::Hi("gauge", trf("Per-core load - {} logical cores", &[&s.cores.len().to_string()]))];
+            for (i, v) in s.cores.iter().enumerate() {
+                cores.push(B::Bar(format!("{} {i}", tr("core")), v / 100.0, format!("{v:.0} %"), load_mood(*v, 60.0, 85.0)));
+            }
+            vec![c, cores]
         }
-        y += card(ui, x, y, w, &c) + GAP;
-    }
-    // power and temperature, measured, from the readings
-    let h = m.hub.lock().map(|h| h.latest.clone()).unwrap_or_default();
-    let mut c = vec![B::Hi("sun", "Power and heat".into())];
-    for id in ["bat.power_w", "bat.percent", "cpu.power.pkg_w"] {
-        if let Some(r) = h.iter().find(|r| r.id == id) {
-            c.push(B::Kv(r.label.clone(), r.shown(), if r.is_ok() { Mood::Plain } else { Mood::Dim }));
+        1 => {
+            let mv = words::memory_verdict(&s, &m.hist);
+            let mut c = vec![B::Hi("tile", tr("Memory").into()), chart_of(&m.hist.mem, 100.0, "%", sev_mood(mv.sev))];
+            c.push(B::Kv(tr("In use").into(), metric::bytes(s.mem_used as f64), Mood::Plain));
+            c.push(B::Kv(tr("Available").into(), metric::bytes(s.mem_avail as f64), Mood::Plain));
+            c.push(B::Kv(tr("Total").into(), metric::bytes(s.mem_total as f64), Mood::Dim));
+            if s.swap_total > 0 {
+                c.push(B::Kv(tr("Swap").into(), format!("{} / {}", metric::bytes(s.swap_used as f64), metric::bytes(s.swap_total as f64)), Mood::Plain));
+            }
+            if let Some((some, full)) = s.psi_mem {
+                c.push(B::Kv(tr("Programs waiting for memory").into(), format!("{some:.1} % / {full:.1} %"), if some > 10.0 { Mood::Warn } else { Mood::Plain }));
+            }
+            c.push(B::T(tr(mv.reason).into(), sev_mood(mv.sev)));
+            c.push(B::T(tr("Memory the system keeps to work faster does not count as used.").into(), Mood::Dim));
+            vec![c]
         }
-    }
-    if let Some(r) = neri_monitor_core::collect::sensors::cpu_package(&h) {
-        c.push(B::Kv("Processor temperature".into(), r.shown(), Mood::Plain));
-    }
-    c.push(B::T("Linux does not report battery use per program, so none is shown and none is guessed.".into(), Mood::Dim));
-    y += card(ui, x, y, w, &c) + GAP;
+        2 => {
+            let devs = gpu_devices(m);
+            let all = m.hub.lock().map(|h| h.latest.clone()).unwrap_or_default();
+            let off = perf::firmware_off(&all);
+            let mut cs = vec![];
+            if devs.is_empty() {
+                cs.push(vec![B::Hi("tile", tr("Graphics").into()), B::T(tr("No graphics device was found on the PCI bus. This computer may use a framebuffer or a virtual display.").into(), Mood::Dim)]);
+            }
+            if off && !devs.iter().any(|d| d.kind == neri_monitor_core::collect::gpu::Kind::Dedicated) {
+                cs.push(vec![B::Hi("tile", tr("Dedicated graphics card").into()), B::T(tr("Switched off by the laptop's firmware (an Eco or power-saving graphics mode). That is normal: it saves battery, and it is not a fault. Programs use the graphics built into the processor.").into(), Mood::Dim)]);
+            }
+            for d in &devs {
+                let r = perf::gpu_readings(&all, &d.id);
+                let (words_, ok) = perf::gpu_state_words(d, off);
+                let kind = tr(if d.kind == neri_monitor_core::collect::gpu::Kind::Integrated { "built into the processor" } else { "separate card" });
+                let mut c = vec![B::Hi("tile", d.name.clone()), B::Kv(tr("Kind").into(), kind.into(), Mood::Plain), B::T(tr(words_).into(), if ok { Mood::Dim } else { Mood::Warn })];
+                if let Some(b) = r.busy_pct {
+                    c.push(B::Bar(tr(if r.busy_estimated { "Load (estimated from idle time)" } else { "Load" }).into(), b / 100.0, format!("{b:.0} %"), load_mood(b, 60.0, 85.0)));
+                }
+                if let (Some(u), Some(t)) = (r.vram_used, r.vram_total) {
+                    c.push(B::Bar(tr("Video memory").into(), (u / t.max(1.0)) as f32, format!("{} / {}", metric::bytes(u), metric::bytes(t)), Mood::Plain));
+                }
+                for (label, v) in [("Temperature", &r.temp), ("Clock", &r.clock), ("Power", &r.power)] {
+                    if let Some(v) = v {
+                        c.push(B::Kv(tr(label).into(), v.clone(), Mood::Plain));
+                    }
+                }
+                if !r.any() {
+                    c.push(B::T(tr(perf::gpu_no_readings(d.awake, d.vendor)).into(), Mood::Dim));
+                }
+                cs.push(c);
+            }
+            cs
+        }
+        3 => {
+            let mut c = vec![B::Hi("folder", tr("Storage").into())];
+            for d in perf::real_disks(&s) {
+                let u = perf::disk_used_pct(d);
+                c.push(B::Bar(format!("{} {}", d.mount, d.name), u / 100.0, trf("{} free of {}", &[&metric::bytes(d.avail as f64), &metric::bytes(d.total as f64)]), load_mood(u, 82.0, 92.0)));
+            }
+            let mut io = vec![B::Hi("bolt", tr("Reading and writing").into()), chart_of(&m.hist.disk_r, (m.hist.disk_r.iter().cloned().fold(1.0, f32::max)) * 1.3, "B/s", Mood::Info)];
+            io.push(B::Kv(tr("Read").into(), level::rate(s.disk_read_bps), Mood::Plain));
+            io.push(B::Kv(tr("Write").into(), level::rate(s.disk_write_bps), Mood::Plain));
+            let mut dr = vec![B::Hi("check", tr("Drive health").into())];
+            for d in &m.slow.drives {
+                dr.push(B::Kv(if d.media_name.is_empty() { d.device.clone() } else { d.media_name.clone() }, if d.smart.is_empty() { tr("Drive health is not reported").to_string() } else { d.smart.clone() }, Mood::Plain));
+            }
+            if m.slow.drives.is_empty() {
+                dr.push(B::T(tr("Drive health is not reported").into(), Mood::Dim));
+            }
+            vec![c, io, dr]
+        }
+        4 => {
+            let mx = |q: &std::collections::VecDeque<f32>| q.iter().cloned().fold(1.0, f32::max) * 1.3;
+            let mut c = vec![B::Hi("send", tr("Network").into()), chart_of(&m.hist.net_rx, mx(&m.hist.net_rx), "B/s", Mood::Good)];
+            c.push(B::Kv(tr("Down").into(), level::rate(s.net_rx_bps), Mood::Plain));
+            c.push(B::Kv(tr("Up").into(), level::rate(s.net_tx_bps), Mood::Plain));
+            let mut ifs = vec![B::Hi("float", tr("Connections").into())];
+            for n in s.nets.iter().filter(|n| n.name != "lo") {
+                ifs.push(B::Kv(n.name.clone(), trf("{} down, {} up.", &[&level::rate(n.rx_bps), &level::rate(n.tx_bps)]), Mood::Plain));
+            }
+            vec![c, ifs]
+        }
+        _ => {
+            let h = m.hub.lock().map(|h| h.latest.clone()).unwrap_or_default();
+            let mut c = vec![B::Hi("sun", tr("Power & heat").into())];
+            for id in ["bat.power_w", "bat.percent", "cpu.power.pkg_w"] {
+                if let Some(r) = h.iter().find(|r| r.id == id) {
+                    c.push(B::Kv(tr(&r.label).into(), r.shown(), if r.is_ok() { Mood::Plain } else { Mood::Dim }));
+                }
+            }
+            if let Some(r) = neri_monitor_core::collect::sensors::cpu_package(&h) {
+                c.push(B::Kv(tr("Processor temperature").into(), r.shown(), Mood::Plain));
+            }
+            if let Some(b) = &m.slow.battery {
+                if let Some(p) = b.percent {
+                    c.push(B::Kv(tr("Battery").into(), format!("{p} % · {}", b.state), Mood::Plain));
+                }
+            }
+            c.push(B::T(tr("Linux does not report battery use per program, so none is shown and none is guessed.").into(), Mood::Dim));
+            vec![c]
+        }
+    };
+    y += stack(ui, x, y, w, &cards);
     y
 }
 
@@ -714,6 +828,7 @@ pub fn button(m: &mut M, id: &'static str) {
             m.s_confirm = false;
             startup_apply(m);
         }
+        "perf0" | "perf1" | "perf2" | "perf3" | "perf4" | "perf5" => m.perf_tab = id[4..].parse().unwrap_or(0),
         "p_group" => {
             m.p_group = !m.p_group;
             m.sel = None;

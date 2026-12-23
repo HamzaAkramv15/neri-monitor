@@ -37,16 +37,7 @@ fn find<'a>(all: &'a [Metric], id: &str, what: &str) -> Option<&'a Metric> {
     all.iter().find(|m| m.id == want)
 }
 
-/// the sentence about the device's state, in words a person uses
-pub fn state_words(i: &Info, firmware_off: bool) -> (&'static str, bool) {
-    match (i.kind, i.awake, i.driver.is_some()) {
-        (_, _, false) => ("No driver is using this graphics chip, so the system cannot read or use it.", false),
-        (Kind::Dedicated, Some(false), _) => ("Asleep to save the battery. It wakes by itself when a program needs it. This is normal, and it is not woken just to read it.", true),
-        (Kind::Dedicated, _, _) if firmware_off => ("Switched off by the laptop's firmware.", true),
-        (Kind::Dedicated, _, _) => ("Awake and available.", true),
-        (Kind::Integrated, _, _) => ("The graphics built into the processor. It is always on.", true),
-    }
-}
+pub use neri_monitor_core::perfview::gpu_state_words as state_words;
 
 pub fn show(ui: &mut Ui, c: &Ctx, goto: &mut Goto) {
     let level = c.level;

@@ -27,6 +27,7 @@ pub mod metric;
 pub mod linux;
 pub mod neri;
 pub mod peak;
+pub mod perfview;
 pub mod prefs;
 pub mod proclist;
 pub mod procact;
