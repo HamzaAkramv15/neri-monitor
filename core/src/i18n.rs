@@ -87,6 +87,64 @@ pub fn tn(s: &str) -> String {
     s.to_string()
 }
 
+/// Translate a sentence that was built from a template with values put in ("The biggest user is firefox (1.2 GB)"): the table is searched for a template with `{}` holes
+/// that fits the sentence, and the values found in the holes are put into the translated template. A sentence with no table entry, or no matching template, is returned as it is.
+pub fn tpat(s: &str) -> String {
+    let t = tr(s);
+    if t != s {
+        return t.to_string();
+    }
+    let table = match code() {
+        "ru" | "uk" => ru(),
+        _ if pt_br() => pt(),
+        _ => return s.to_string(),
+    };
+    for (k, v) in table.iter() {
+        if !k.contains("{}") {
+            continue;
+        }
+        if let Some(caps) = capture(k, s) {
+            let mut out = String::new();
+            let mut it = caps.iter();
+            let mut rest: &str = v;
+            while let Some(i) = rest.find("{}") {
+                out.push_str(&rest[..i]);
+                out.push_str(it.next().copied().unwrap_or(""));
+                rest = &rest[i + 2..];
+            }
+            out.push_str(rest);
+            return out;
+        }
+    }
+    s.to_string()
+}
+
+/// the text in the holes of `template` when `s` fits it
+fn capture<'a>(template: &str, s: &'a str) -> Option<Vec<&'a str>> {
+    let parts: Vec<&str> = template.split("{}").collect();
+    let (first, last) = (parts[0], parts[parts.len() - 1]);
+    if parts.len() < 2 || s.len() < first.len() + last.len() || !s.starts_with(first) || !s.ends_with(last) {
+        return None;
+    }
+    let mut caps = vec![];
+    let mut pos = first.len();
+    let end = s.len() - last.len();
+    for mid in &parts[1..parts.len() - 1] {
+        let at = if mid.is_empty() { pos } else { pos + s[pos..end].find(mid)? };
+        caps.push(&s[pos..at]);
+        pos = at + mid.len();
+    }
+    if pos > end {
+        return None;
+    }
+    caps.push(&s[pos..end]);
+    // a hole must hold something short and plain: a sentence is not a value
+    if caps.iter().any(|c| c.len() > 60) {
+        return None;
+    }
+    Some(caps)
+}
+
 /// translate the English template, then put the values in: `trf("{} of {} in use", &[a, b])`
 pub fn trf(template: &str, args: &[&str]) -> String {
     let mut out = String::new();
@@ -133,6 +191,16 @@ mod tests {
 }
 
 #[cfg(test)]
+mod tpat_tests {
+    #[test]
+    fn holes_capture_in_order() {
+        assert_eq!(super::capture("The start took {} s{}.", "The start took 40 s; x alone took 30 s."), Some(vec!["40", "; x alone took 30 s"]));
+        assert_eq!(super::capture("a {} b {} c", "a 1 b 2 c"), Some(vec!["1", "2"]));
+        assert_eq!(super::capture("a {} b", "z 1 b"), None);
+    }
+}
+
+#[cfg(test)]
 mod tn_tests {
     #[test]
     fn a_sentence_that_starts_with_a_number_finds_its_template() {
@@ -141,7 +209,11 @@ mod tn_tests {
         assert_eq!(super::tn("17 crash report(s) this week."), "Отчётов о сбоях за неделю: 17.");
         assert_eq!(super::tn("no number here"), "no number here", "a sentence without a template is left alone");
         assert_eq!(super::tn(""), "");
+        // a sentence built from a template is translated with its values (same test: the language is process-wide)
+        assert_eq!(super::tpat("17 crash report(s) this week."), "Отчётов о сбоях за неделю: 17.");
+        assert_eq!(super::tpat("a sentence no table knows"), "a sentence no table knows");
         super::set("en");
+        assert_eq!(super::tpat("17 crash report(s) this week."), "17 crash report(s) this week.");
         assert_eq!(super::tn("17 crash report(s) this week."), "17 crash report(s) this week.");
         super::set("");
     }

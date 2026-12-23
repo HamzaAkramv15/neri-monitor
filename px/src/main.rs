@@ -171,6 +171,7 @@ mod drive {
     use neri_monitor_core::data::{ProcInfo, Snapshot, StartupItem};
 
     struct Drive {
+        _lang: std::sync::MutexGuard<'static, ()>,
         m: model::M,
         fonts: font::Fonts,
         ic: icons::Icons,
@@ -180,11 +181,12 @@ mod drive {
         fn new() -> Drive {
             let mut look = neri_px::look::Look::load_mode("view", Some(false));
             look.animations = false;
+            let guard = model::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             neri_monitor_core::i18n::set("en");
             let mut m = model::M::bare(look.clone());
             m.w = 1100;
             m.h = 760;
-            Drive { m, fonts: font::Fonts::with(look.font("view")), ic: icons::Icons::new("") }
+            Drive { _lang: guard, m, fonts: font::Fonts::with(look.font("view")), ic: icons::Icons::new("") }
         }
 
         /// draw the current page; the zones are what can be clicked

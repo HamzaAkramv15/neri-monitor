@@ -351,3 +351,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
 pub fn pages_perf_tabs() -> usize {
     crate::pages::PERF_TABS.len()
 }
+
+/// the language is one setting for the whole process: tests that change it take this lock first
+#[cfg(test)]
+pub static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

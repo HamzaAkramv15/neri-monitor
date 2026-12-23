@@ -8,7 +8,7 @@ use neri_monitor_core::neri::{Problem, St};
 use neri_monitor_core::procact::{self as pa, Action};
 use neri_px::ui::Tone;
 
-use neri_monitor_core::i18n::{tr, tr_about, trf};
+use neri_monitor_core::i18n::{tpat, tr, tr_about, trf};
 use neri_monitor_core::classify;
 use neri_monitor_core::data::ProcInfo;
 use neri_monitor_core::knowledge::Kind;
@@ -933,13 +933,13 @@ fn investigate(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
             inv::Confidence::Medium => "fairly sure",
             inv::Confidence::Low => "not sure",
         };
-        let mut c = vec![B::H(tr(a.question).to_string()), B::Kv(tr(word).into(), tr(sure).into(), mood), B::T(tr(&a.summary).to_string(), Mood::Plain)];
+        let mut c = vec![B::H(tr(a.question).to_string()), B::Kv(tr(word).into(), tr(sure).into(), mood), B::T(tpat(&a.summary), Mood::Plain)];
         let list = |head: &str, items: &[String], c: &mut Vec<B>| {
             if !items.is_empty() {
                 c.push(B::Gap(4));
                 c.push(B::T(tr(head).into(), Mood::Dim));
                 for i in items {
-                    c.push(B::T(format!("•  {}", tr(i)), Mood::Plain));
+                    c.push(B::T(format!("•  {}", tpat(i)), Mood::Plain));
                 }
             }
         };
@@ -947,7 +947,7 @@ fn investigate(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
             c.push(B::Gap(4));
             c.push(B::T(tr("What was measured").into(), Mood::Dim));
             for (k, v) in &a.evidence {
-                c.push(B::Kv(k.clone(), v.clone(), Mood::Plain));
+                c.push(B::Kv(tpat(k), tpat(v), Mood::Plain));
             }
         }
         list("Likely causes", &a.causes, &mut c);
@@ -1167,5 +1167,27 @@ mod tests {
             let a = inv::run(inv::QUESTIONS[q].0, &input);
             assert!(!a.summary.is_empty());
         }
+    }
+
+    /// every fixed sentence an investigation can say with nothing measured has a Russian and a Portuguese text
+    #[test]
+    fn the_investigation_answers_are_translated() {
+        let _g = crate::model::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let store = neri_monitor_core::store::Store::open(&std::env::temp_dir().join(format!("neri-px-tr-{}.db", std::process::id())), 0).0;
+        let input = inv::Input { now_ms: 1_000_000, store: &store, cur: &[], threads: 4, top_cpu: vec![], top_mem: vec![], analyze: None };
+        let mut missing = vec![];
+        for lang in ["ru", "pt-BR"] {
+            neri_monitor_core::i18n::set(lang);
+            for (id, _) in inv::QUESTIONS {
+                let a = inv::run(id, &input);
+                for t in std::iter::once(&a.summary).chain(a.causes.iter()).chain(a.ruled_out.iter()).chain(a.actions.iter()).chain(a.limits.iter()) {
+                    if tpat(t) == *t {
+                        missing.push(format!("{lang}/{id}: {t}"));
+                    }
+                }
+            }
+        }
+        neri_monitor_core::i18n::set("");
+        assert!(missing.is_empty(), "no translation: {missing:#?}");
     }
 }
