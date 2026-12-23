@@ -66,7 +66,7 @@ pub fn height(ui: &mut Ui, b: &B, w: i32) -> i32 {
         B::T(s, _) => ui.f.wrap_height(BODY, s, w, 40) + 4,
         B::Kv(..) => lh,
         B::Bar(..) => lh + 4,
-        B::Chart(..) => 112,
+        B::Chart(..) => 96,
         B::Gap(n) => *n,
         B::Btns(_) => 30,
         B::Row(..) => lh + 6,
@@ -177,7 +177,7 @@ fn draw_block(ui: &mut Ui, b: &B, r: R) -> i32 {
                 ui.text_center(BODY, inner, "not enough readings yet", t.text_faint);
             }
             ui.text_in(BODY, R::new(r.x, box_.bottom() + 1, r.w, lh - 6), caption, t.text_faint);
-            112
+            96
         }
         B::Gap(n) => *n,
         B::Btns(list) => {
@@ -281,8 +281,6 @@ pub struct Tile {
     pub mood: Mood,
     pub hist: Vec<f32>,
     pub act: Act,
-    /// the investigation a "Why?" on the tile opens (an index into `investigate::QUESTIONS`)
-    pub why: Option<usize>,
 }
 
 /// a row of big instrument tiles: icon and name, the number large, a gauge, a sentence, and the recent history drawn faintly behind
@@ -291,7 +289,7 @@ pub fn tiles(ui: &mut Ui, x: i32, y: i32, w: i32, ts: &[Tile]) -> i32 {
     let n = ts.len().max(1) as i32;
     let cols = if w < 760 { 2 } else { n };
     let tw = (w - GAP * (cols - 1)) / cols;
-    let th = 168;
+    let th = 150;
     for (i, tile) in ts.iter().enumerate() {
         let (cx, cy) = (x + (i as i32 % cols) * (tw + GAP), y + (i as i32 / cols) * (th + GAP));
         let r = R::new(cx, cy, tw, th);
@@ -315,18 +313,8 @@ pub fn tiles(ui: &mut Ui, x: i32, y: i32, w: i32, ts: &[Tile]) -> i32 {
         ui.text_in(font::px(48), R::new(cx + PAD, cy + 34, tw, 52), &tile.big, c);
         ui.text_in(BODY, R::new(cx + PAD + bw + 6, cy + 60, tw - bw - PAD * 2, 20), &tile.unit, t.text_dim);
         ui.cv.gauge(R::new(cx + PAD, cy + 94, tw - PAD * 2, 8), ((tw - PAD * 2) / 8).max(4), tile.frac, c, t.surface_hi, 2);
-        ui.wrap(BODY, R::new(cx + PAD, cy + 108, tw - PAD * 2, 54), &tile.sub, t.text_dim, 3);
+        ui.wrap(BODY, R::new(cx + PAD, cy + 108, tw - PAD * 2, 36), &tile.sub, t.text_dim, 2);
         ui.zone(r, tile.act.clone(), Cur::Pointer);
-        if let Some(q) = tile.why {
-            // a small link in the corner; its zone comes after the tile's, so it wins where they overlap
-            let label = (ui.tr)("Why?").to_string();
-            let ww = ui.w(BODY, &label) + 16;
-            let wr = R::new(cx + tw - ww - 8, cy + 34, ww, 22);
-            let hov = ui.hover(wr);
-            ui.cv.pxbox(wr, &BoxStyle::new(if hov { t.surface_hi } else { t.surface }, if hov { c } else { t.border }));
-            ui.text_center(BODY, wr, &label, if hov { t.text_hi } else { t.text_dim });
-            ui.zone(wr, Act::Ask(q), Cur::Pointer);
-        }
     }
     let rows = (ts.len() as i32 + cols - 1) / cols;
     rows * (th + GAP)

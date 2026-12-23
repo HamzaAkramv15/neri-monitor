@@ -4,25 +4,18 @@
 
 pub mod anomaly;
 pub mod changes;
-pub mod checkup;
 pub mod classify;
 pub mod cleanup;
-pub mod cleanview;
 pub mod collect;
 pub mod crashes;
 pub mod data;
 pub mod diagnostics;
 pub mod events;
-pub mod histview;
 pub mod history;
 pub mod hub;
-pub mod i18n;
-pub mod i18n_pt_br;
-pub mod i18n_ru;
 pub mod identity;
 pub mod icon;
 pub mod investigate;
-pub mod ioview;
 pub mod knowledge;
 pub mod level;
 pub mod memstate;
@@ -30,19 +23,15 @@ pub mod metric;
 pub mod linux;
 pub mod neri;
 pub mod peak;
-pub mod perfview;
 pub mod prefs;
-pub mod proclist;
 pub mod procact;
 pub mod recorder;
 pub mod report;
 pub mod state;
 pub mod startctl;
-pub mod startview;
 pub mod store;
 pub mod volumes;
 pub mod why;
-pub mod words;
 
 #[cfg(test)]
 mod tests {

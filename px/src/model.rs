@@ -22,8 +22,6 @@ pub enum Act {
     /// a row of the list on the page (an index)
     Pick(usize),
     Ask(usize),
-    /// toggle an item of the Cleanup page in the selection (an index; see `pages::clean_select`)
-    Sel(usize),
 }
 
 impl neri_px::ui::Action for Act {
@@ -57,7 +55,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("Diagnostics", "calc"),
     ("Settings", "gear"),
 ];
-pub const SIDEBAR: i32 = 212;
+pub const SIDEBAR: i32 = 188;
 
 pub struct M {
     pub look: neri_px::look::Look,
@@ -87,27 +85,6 @@ pub struct M {
     pub toast: Option<(String, Instant)>,
     pub full: bool,
     pub active_at: Instant,
-    /// the Processes page: folded into applications, the class chip, the sort
-    pub p_group: bool,
-    pub p_kind: Option<neri_monitor_core::proclist::KindFilter>,
-    pub p_sort: neri_monitor_core::proclist::SortBy,
-    /// the Startup page: the chip, and a switch waiting for the person's yes
-    pub s_chip: Option<neri_monitor_core::startview::Chip>,
-    pub s_confirm: bool,
-    /// the Performance page: the tab, and the graphics devices (looked up every ten seconds, the name file is large)
-    pub perf_tab: usize,
-    /// the History page: the minute-by-minute samples, the per-app totals, the range chip, the crash filter
-    pub samples: Vec<neri_monitor_core::history::Sample>,
-    pub usage: neri_monitor_core::history::UsageStore,
-    pub h_range: usize,
-    pub h_filter: usize,
-    /// the Cleanup page: the scan (a thread fills it), the way to stop it, what is selected, and the Trash question waiting for a yes
-    pub clean: neri_monitor_core::cleanup::ScanRef,
-    pub clean_cancel: Arc<std::sync::atomic::AtomicBool>,
-    pub clean_started: bool,
-    pub c_sel: std::collections::BTreeSet<std::path::PathBuf>,
-    pub c_confirm: bool,
-    pub gpus: Option<(Instant, Vec<neri_monitor_core::collect::gpu::Info>)>,
 }
 
 impl M {
@@ -146,22 +123,6 @@ impl M {
             toast: None,
             full: false,
             active_at: Instant::now(),
-            p_group: true,
-            p_kind: None,
-            p_sort: neri_monitor_core::proclist::SortBy::Cpu,
-            s_chip: None,
-            s_confirm: false,
-            perf_tab: 0,
-            samples: neri_monitor_core::history::load_samples(14),
-            usage: neri_monitor_core::history::UsageStore::load(),
-            h_range: 1,
-            h_filter: 0,
-            clean: Default::default(),
-            clean_cancel: Default::default(),
-            clean_started: false,
-            c_sel: Default::default(),
-            c_confirm: false,
-            gpus: None,
         }
     }
 
@@ -209,20 +170,6 @@ impl M {
                     h.feed_procs(c, m);
                 }
             }
-            // one sample a minute is written down (when the person asked for a history), unless the background program already does it
-            if sq % 60 == 0 && !neri_monitor_core::history::collector_running() && self.prefs.record {
-                let smp = neri_monitor_core::history::Sample::from_now(&s, &self.slow);
-                neri_monitor_core::history::append_sample(&smp);
-                self.samples.push(smp);
-            }
-            if sq % 30 == 0 {
-                if let Ok(g) = self.shared.lock() {
-                    self.usage = g.usage.clone();
-                }
-                if neri_monitor_core::history::collector_running() {
-                    self.samples = neri_monitor_core::history::load_samples(14);
-                }
-            }
             self.findings = diagnostics::run(&s, &self.slow, &self.hist, &Thresholds::default());
             self.snap = Some(s);
             changed = true;
@@ -250,16 +197,12 @@ impl M {
             self.toast = None;
             changed = true;
         }
-        // the scan fills its lists in a thread: keep drawing while it runs
-        let scanning = self.tab == 11 && self.clean.lock().map(|s| s.running).unwrap_or(false);
-        changed || scanning || self.tab == 0 || self.tab == 3 || self.tab == 4
+        changed || self.tab == 0 || self.tab == 3 || self.tab == 4
     }
 
     pub fn goto(&mut self, tab: usize) {
         self.tab = tab.min(TABS.len() - 1);
         self.sel = None;
-        self.s_confirm = false;
-        self.c_confirm = false;
         self.answer = None;
     }
 
@@ -279,7 +222,6 @@ impl M {
             Act::Btn(b) => self.btn(b),
             Act::Pick(i) => self.sel = if self.sel == Some(i) { None } else { Some(i) },
             Act::Ask(i) => crate::pages::ask(self, i),
-            Act::Sel(i) => crate::pages::clean_select(self, i),
             Act::Block | Act::Bg => {}
         }
     }
@@ -294,7 +236,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
     let side = R::new(0, 0, SIDEBAR, h);
     ui.cv.fill(side, t.panel.alpha(0.96));
     ui.cv.fill(R::new(SIDEBAR - 1, 0, 1, h), t.border);
-    ui.text_in(neri_px::font::px(24), R::new(14, 10, SIDEBAR - 20, 30), neri_monitor_core::i18n::tr("Monitor"), t.text_hi);
+    ui.text_in(neri_px::font::px(24), R::new(14, 10, SIDEBAR - 20, 30), "Monitor", t.text_hi);
     let row_h = ((h - 150) / TABS.len() as i32).clamp(22, 30);
     for (i, (name, icon)) in TABS.iter().enumerate() {
         let r = R::new(0, 48 + i as i32 * row_h, SIDEBAR - 1, row_h);
@@ -307,7 +249,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
             ui.cv.fill(r, t.surface_hi.alpha(0.5));
         }
         ui.cv.icon(icon, 14, r.y + (r.h - 14) / 2, 2, if on { t.red } else { t.text_dim });
-        ui.text_in(crate::kit::BODY, R::new(40, r.y, SIDEBAR - 48, r.h), &neri_monitor_core::i18n::tr(name).to_lowercase(), if on { t.text_hi } else { t.text });
+        ui.text_in(crate::kit::BODY, R::new(40, r.y, SIDEBAR - 48, r.h), &name.to_lowercase(), if on { t.text_hi } else { t.text });
         ui.zone(r, Act::Tab(i), Cur::Pointer);
     }
     // live: the two numbers people look at most, always visible
@@ -346,12 +288,3 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
         ui.text_center(crate::kit::BODY, r, s, t.text_hi);
     }
 }
-
-/// how many tabs the Performance page has (the pictures draw each)
-pub fn pages_perf_tabs() -> usize {
-    crate::pages::PERF_TABS.len()
-}
-
-/// the language is one setting for the whole process: tests that change it take this lock first
-#[cfg(test)]
-pub static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
