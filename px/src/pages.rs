@@ -107,11 +107,11 @@ fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let mem_mood = sev_mood(memv.sev);
     let rate_bytes = |n: u64| level::rate(n);
     let ts = vec![
-        Tile { icon: "bolt", name: tr("Speed").into(), big: format!("{:.0}", s.cpu_total), unit: "%".into(), sub: trf("The processor is {}: it is using {} of its power.", &[tr(words::load_word(s.cpu_total).0), &format!("{:.0}%", s.cpu_total)]), frac: cpu, mood: load_mood(s.cpu_total, 60.0, 85.0), hist: h_cpu, act: Act::Tab(3) },
+        Tile { icon: "bolt", name: tr("Speed").into(), big: format!("{:.0}", s.cpu_total), unit: "%".into(), sub: trf("The processor is {}: it is using {} of its power.", &[tr(words::load_word(s.cpu_total).0), &format!("{:.0}%", s.cpu_total)]), frac: cpu, mood: load_mood(s.cpu_total, 60.0, 85.0), hist: h_cpu, act: Act::Tab(3), why: Some(0) },
         // the colour of the memory tile comes from the shared verdict, never from how full the memory looks
-        Tile { icon: "tile", name: tr("Memory").into(), big: format!("{mem:.0}"), unit: "%".into(), sub: trf("{} of {} in use.", &[&metric::bytes(s.mem_used as f64), &metric::bytes(s.mem_total as f64)]), frac: mem / 100.0, mood: mem_mood, hist: h_mem, act: Act::Tab(3) },
-        Tile { icon: "folder", name: tr("Storage").into(), big: format!("{dused:.0}"), unit: tr("% full").into(), sub: trf("{} still free on your drive.", &[&tr_about(&disk.map(|d| level::bytes_words(d.avail)).unwrap_or_default())]), frac: dused / 100.0, mood: load_mood(dused, 82.0, 92.0), hist: vec![], act: Act::Tab(8) },
-        Tile { icon: "send", name: tr("Internet").into(), big: if net > 100_000 { level::rate(net).split(' ').next().unwrap_or("0").to_string() } else { "0".into() }, unit: if net > 100_000 { level::rate(net).split(' ').nth(1).unwrap_or("").to_string() } else { tr("Quiet").into() }, sub: if s.net_rx_bps > 100_000 { trf("Downloading {}.", &[&rate_bytes(s.net_rx_bps)]) } else { tr("Hardly any internet traffic right now.").to_string() }, frac: (net as f32 / 5e6).min(1.0), mood: Mood::Info, hist: vec![], act: Act::Tab(9) },
+        Tile { icon: "tile", name: tr("Memory").into(), big: format!("{mem:.0}"), unit: "%".into(), sub: trf("{} of {} in use.", &[&metric::bytes(s.mem_used as f64), &metric::bytes(s.mem_total as f64)]), frac: mem / 100.0, mood: mem_mood, hist: h_mem, act: Act::Tab(3), why: Some(3) },
+        Tile { icon: "folder", name: tr("Storage").into(), big: format!("{dused:.0}"), unit: tr("% full").into(), sub: trf("{} still free on your drive.", &[&tr_about(&disk.map(|d| level::bytes_words(d.avail)).unwrap_or_default())]), frac: dused / 100.0, mood: load_mood(dused, 82.0, 92.0), hist: vec![], act: Act::Tab(8), why: Some(4) },
+        Tile { icon: "send", name: tr("Internet").into(), big: if net > 100_000 { level::rate(net).split(' ').next().unwrap_or("0").to_string() } else { "0".into() }, unit: if net > 100_000 { level::rate(net).split(' ').nth(1).unwrap_or("").to_string() } else { tr("Quiet").into() }, sub: if s.net_rx_bps > 100_000 { trf("Downloading {}.", &[&rate_bytes(s.net_rx_bps)]) } else { tr("Hardly any internet traffic right now.").to_string() }, frac: (net as f32 / 5e6).min(1.0), mood: Mood::Info, hist: vec![], act: Act::Tab(9), why: Some(6) },
     ];
     y += tiles(ui, x, y, w, &ts);
     // what to look at
@@ -671,14 +671,14 @@ fn timeline(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
 // ---------------------------------------------------------------- investigate
 
 fn investigate(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
-    let y = title(ui, x, y, w, "Investigate", "Ask a question. The answer shows what was measured, what was ruled out, how sure it is and what it cannot see.");
-    let qs: Vec<(String, Act, Tone, bool)> = inv::QUESTIONS.iter().enumerate().map(|(i, (_, q))| (q.to_string(), Act::Ask(i), Tone::Plain, true)).collect();
+    let y = title(ui, x, y, w, &tr("Investigate"), &tr("Ask a question. The answer shows what was measured, what was ruled out, how sure it is and what it cannot see."));
+    let qs: Vec<(String, Act, Tone, bool)> = inv::QUESTIONS.iter().enumerate().map(|(i, (_, q))| (tr(q).to_string(), Act::Ask(i), Tone::Plain, true)).collect();
     // the buttons wrap onto rows of two so the long questions fit
     let mut cards = vec![];
     for pair in qs.chunks(2) {
         cards.push(pair.to_vec());
     }
-    let mut c0 = vec![B::H("What do you want to know?".into())];
+    let mut c0 = vec![B::H(tr("What do you want to know?").into())];
     for pair in cards {
         c0.push(B::Btns(pair));
     }
@@ -694,19 +694,19 @@ fn investigate(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
             inv::Confidence::Medium => "fairly sure",
             inv::Confidence::Low => "not sure",
         };
-        let mut c = vec![B::H(a.question.to_string()), B::Kv(word.into(), sure.into(), mood), B::T(a.summary.clone(), Mood::Plain)];
+        let mut c = vec![B::H(tr(a.question).to_string()), B::Kv(tr(word).into(), tr(sure).into(), mood), B::T(tr(&a.summary).to_string(), Mood::Plain)];
         let list = |head: &str, items: &[String], c: &mut Vec<B>| {
             if !items.is_empty() {
                 c.push(B::Gap(4));
-                c.push(B::T(head.into(), Mood::Dim));
+                c.push(B::T(tr(head).into(), Mood::Dim));
                 for i in items {
-                    c.push(B::T(format!("•  {i}"), Mood::Plain));
+                    c.push(B::T(format!("•  {}", tr(i)), Mood::Plain));
                 }
             }
         };
         if !a.evidence.is_empty() {
             c.push(B::Gap(4));
-            c.push(B::T("What was measured".into(), Mood::Dim));
+            c.push(B::T(tr("What was measured").into(), Mood::Dim));
             for (k, v) in &a.evidence {
                 c.push(B::Kv(k.clone(), v.clone(), Mood::Plain));
             }
@@ -900,5 +900,18 @@ mod tests {
         let none = proc_view(&procs, true, Some(KindFilter::CommandLine), SortBy::Cpu);
         assert!(none.rows.is_empty() || none.rows.iter().all(|r| KindFilter::of(r.kind) == KindFilter::CommandLine));
         assert_eq!(none.counts.values().sum::<usize>(), 2);
+    }
+
+    #[test]
+    fn the_why_buttons_on_the_tiles_open_the_matching_investigations() {
+        let id = |i: usize| inv::QUESTIONS[i].0;
+        assert_eq!((id(0), id(3), id(4), id(6)), ("slow", "memory", "disk", "network"));
+        // each of them runs and answers, with nothing measured it says it cannot tell or found nothing
+        let store = neri_monitor_core::store::Store::open(&std::env::temp_dir().join(format!("neri-px-why-{}.db", std::process::id())), 0).0;
+        let input = inv::Input { now_ms: 1_000_000, store: &store, cur: &[], threads: 4, top_cpu: vec![], top_mem: vec![], analyze: None };
+        for q in [0, 3, 4, 6] {
+            let a = inv::run(inv::QUESTIONS[q].0, &input);
+            assert!(!a.summary.is_empty());
+        }
     }
 }

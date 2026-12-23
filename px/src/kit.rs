@@ -281,6 +281,8 @@ pub struct Tile {
     pub mood: Mood,
     pub hist: Vec<f32>,
     pub act: Act,
+    /// the investigation a "Why?" on the tile opens (an index into `investigate::QUESTIONS`)
+    pub why: Option<usize>,
 }
 
 /// a row of big instrument tiles: icon and name, the number large, a gauge, a sentence, and the recent history drawn faintly behind
@@ -315,6 +317,16 @@ pub fn tiles(ui: &mut Ui, x: i32, y: i32, w: i32, ts: &[Tile]) -> i32 {
         ui.cv.gauge(R::new(cx + PAD, cy + 94, tw - PAD * 2, 8), ((tw - PAD * 2) / 8).max(4), tile.frac, c, t.surface_hi, 2);
         ui.wrap(BODY, R::new(cx + PAD, cy + 108, tw - PAD * 2, 54), &tile.sub, t.text_dim, 3);
         ui.zone(r, tile.act.clone(), Cur::Pointer);
+        if let Some(q) = tile.why {
+            // a small link in the corner; its zone comes after the tile's, so it wins where they overlap
+            let label = (ui.tr)("Why?").to_string();
+            let ww = ui.w(BODY, &label) + 16;
+            let wr = R::new(cx + tw - ww - 8, cy + 34, ww, 22);
+            let hov = ui.hover(wr);
+            ui.cv.pxbox(wr, &BoxStyle::new(if hov { t.surface_hi } else { t.surface }, if hov { c } else { t.border }));
+            ui.text_center(BODY, wr, &label, if hov { t.text_hi } else { t.text_dim });
+            ui.zone(wr, Act::Ask(q), Cur::Pointer);
+        }
     }
     let rows = (ts.len() as i32 + cols - 1) / cols;
     rows * (th + GAP)
