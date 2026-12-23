@@ -147,36 +147,7 @@ impl ProcState {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-enum KindFilter {
-    Apps,
-    /// the system's own components and the services that run in the background
-    System,
-    Helpers,
-    CommandLine,
-    Unknown,
-}
-
-impl KindFilter {
-    fn of(k: Kind) -> KindFilter {
-        match k {
-            Kind::App => KindFilter::Apps,
-            Kind::System | Kind::Background => KindFilter::System,
-            Kind::Helper => KindFilter::Helpers,
-            Kind::Terminal => KindFilter::CommandLine,
-            Kind::Unknown => KindFilter::Unknown,
-        }
-    }
-    fn label(self) -> &'static str {
-        match self {
-            KindFilter::Apps => "Apps",
-            KindFilter::System => "System & services",
-            KindFilter::Helpers => "App helpers",
-            KindFilter::CommandLine => "Command line",
-            KindFilter::Unknown => "Unknown",
-        }
-    }
-}
+use neri_monitor_core::proclist::{Group, KindFilter};
 
 /// what each class means, for the person (shown under the class in the inspector)
 fn kind_meaning(k: Kind) -> &'static str {
@@ -188,18 +159,6 @@ fn kind_meaning(k: Kind) -> &'static str {
         Kind::Terminal => "Something started from a terminal or a remote login: a shell or a command you ran.",
         Kind::Unknown => "Nothing reliable says what this is. The details below show where it comes from.",
     }
-}
-
-struct Group {
-    class: Class,
-    app: String,
-    count: usize,
-    cpu: f32,
-    mem: u64,
-    read: u64,
-    write: u64,
-    pids: Vec<u32>,
-    lead: ProcInfo,
 }
 
 fn kind_of_proc(p: &ProcInfo) -> Kind {
@@ -410,30 +369,7 @@ pub fn show(ui: &mut Ui, c: &Ctx, st: &mut ProcState) {
     let mut counts: std::collections::HashMap<KindFilter, usize> = Default::default();
     let mut groups: Vec<Group> = Vec::new();
     if grouped {
-        let mut idx: HashMap<String, usize> = HashMap::new();
-        for p in &procs {
-            let i = *idx.entry(p.app.clone()).or_insert_with(|| {
-                groups.push(Group { class: classify::classify_cached(p), app: p.app.clone(), count: 0, cpu: 0.0, mem: 0, read: 0, write: 0, pids: vec![], lead: (*p).clone() });
-                groups.len() - 1
-            });
-            let g = &mut groups[i];
-            g.count += 1;
-            g.cpu += p.cpu;
-            g.mem += p.mem;
-            g.read += p.read_bps;
-            g.write += p.write_bps;
-            g.pids.push(p.pid);
-            if p.mem > g.lead.mem && !p.exe.is_empty() {
-                g.lead = (*p).clone();
-            }
-        }
-        // the class of a group is the class of its own root process, not of whichever helper is biggest
-        for g in groups.iter_mut() {
-            let members: Vec<(&ProcInfo, Class)> = procs.iter().filter(|p| g.pids.contains(&p.pid)).map(|p| (*p, classify::classify_cached(p))).collect();
-            if let Some(cl) = classify::group_class(&members) {
-                g.class = cl;
-            }
-        }
+        groups = neri_monitor_core::proclist::group_by_app(&procs, &|p| classify::classify_cached(p));
         for g in &groups {
             *counts.entry(KindFilter::of(g.class.kind)).or_default() += 1;
         }

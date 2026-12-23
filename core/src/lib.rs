@@ -27,6 +27,7 @@ pub mod linux;
 pub mod neri;
 pub mod peak;
 pub mod prefs;
+pub mod proclist;
 pub mod procact;
 pub mod recorder;
 pub mod report;

@@ -1,7 +1,3 @@
-# px/ is frozen
+# px/ is the future front-end (no longer frozen, 2026-12-23)
 
-`px/` is the first, hand-drawn interface of Neri Monitor. It is kept so that it still builds and so that its tests still pass, and nothing more.
-
-- **No new features go here.** All new work is in `core/` (data and logic, no UI) and `src/` (the egui application).
-- Changes to `px/` are only allowed to keep it compiling when `core/` changes underneath it, or to fix a defect that would otherwise ship.
-- If something in `px/` and in `src/` should behave the same way, the shared part belongs in `core/`, and `px/` calls it.
+The owner decided to retire the egui front-end (`src/`) and ship this one under the name `neri-monitor`. New pages are drawn here, from `core/` (data and logic) and the language tables in `core/src/i18n_*.rs`. See `docs/PX-MIGRATION.md` for what is drawn, what is not, and the order of work. `src/` receives only fixes that keep it working until every page exists here.

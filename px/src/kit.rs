@@ -289,7 +289,7 @@ pub fn tiles(ui: &mut Ui, x: i32, y: i32, w: i32, ts: &[Tile]) -> i32 {
     let n = ts.len().max(1) as i32;
     let cols = if w < 760 { 2 } else { n };
     let tw = (w - GAP * (cols - 1)) / cols;
-    let th = 150;
+    let th = 168;
     for (i, tile) in ts.iter().enumerate() {
         let (cx, cy) = (x + (i as i32 % cols) * (tw + GAP), y + (i as i32 / cols) * (th + GAP));
         let r = R::new(cx, cy, tw, th);
@@ -313,7 +313,7 @@ pub fn tiles(ui: &mut Ui, x: i32, y: i32, w: i32, ts: &[Tile]) -> i32 {
         ui.text_in(font::px(48), R::new(cx + PAD, cy + 34, tw, 52), &tile.big, c);
         ui.text_in(BODY, R::new(cx + PAD + bw + 6, cy + 60, tw - bw - PAD * 2, 20), &tile.unit, t.text_dim);
         ui.cv.gauge(R::new(cx + PAD, cy + 94, tw - PAD * 2, 8), ((tw - PAD * 2) / 8).max(4), tile.frac, c, t.surface_hi, 2);
-        ui.wrap(BODY, R::new(cx + PAD, cy + 108, tw - PAD * 2, 36), &tile.sub, t.text_dim, 2);
+        ui.wrap(BODY, R::new(cx + PAD, cy + 108, tw - PAD * 2, 54), &tile.sub, t.text_dim, 3);
         ui.zone(r, tile.act.clone(), Cur::Pointer);
     }
     let rows = (ts.len() as i32 + cols - 1) / cols;

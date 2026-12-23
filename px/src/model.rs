@@ -55,7 +55,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("Diagnostics", "calc"),
     ("Settings", "gear"),
 ];
-pub const SIDEBAR: i32 = 188;
+pub const SIDEBAR: i32 = 212;
 
 pub struct M {
     pub look: neri_px::look::Look,
@@ -85,6 +85,10 @@ pub struct M {
     pub toast: Option<(String, Instant)>,
     pub full: bool,
     pub active_at: Instant,
+    /// the Processes page: folded into applications, the class chip, the sort
+    pub p_group: bool,
+    pub p_kind: Option<neri_monitor_core::proclist::KindFilter>,
+    pub p_sort: neri_monitor_core::proclist::SortBy,
 }
 
 impl M {
@@ -123,6 +127,9 @@ impl M {
             toast: None,
             full: false,
             active_at: Instant::now(),
+            p_group: true,
+            p_kind: None,
+            p_sort: neri_monitor_core::proclist::SortBy::Cpu,
         }
     }
 
@@ -236,7 +243,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
     let side = R::new(0, 0, SIDEBAR, h);
     ui.cv.fill(side, t.panel.alpha(0.96));
     ui.cv.fill(R::new(SIDEBAR - 1, 0, 1, h), t.border);
-    ui.text_in(neri_px::font::px(24), R::new(14, 10, SIDEBAR - 20, 30), "Monitor", t.text_hi);
+    ui.text_in(neri_px::font::px(24), R::new(14, 10, SIDEBAR - 20, 30), neri_monitor_core::i18n::tr("Monitor"), t.text_hi);
     let row_h = ((h - 150) / TABS.len() as i32).clamp(22, 30);
     for (i, (name, icon)) in TABS.iter().enumerate() {
         let r = R::new(0, 48 + i as i32 * row_h, SIDEBAR - 1, row_h);
@@ -249,7 +256,7 @@ pub fn draw(ui: &mut Ui, m: &mut M) {
             ui.cv.fill(r, t.surface_hi.alpha(0.5));
         }
         ui.cv.icon(icon, 14, r.y + (r.h - 14) / 2, 2, if on { t.red } else { t.text_dim });
-        ui.text_in(crate::kit::BODY, R::new(40, r.y, SIDEBAR - 48, r.h), &name.to_lowercase(), if on { t.text_hi } else { t.text });
+        ui.text_in(crate::kit::BODY, R::new(40, r.y, SIDEBAR - 48, r.h), &neri_monitor_core::i18n::tr(name).to_lowercase(), if on { t.text_hi } else { t.text });
         ui.zone(r, Act::Tab(i), Cur::Pointer);
     }
     // live: the two numbers people look at most, always visible

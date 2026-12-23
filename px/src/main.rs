@@ -16,6 +16,7 @@ fn main() {
         std::process::exit(shot(&args[1..]));
     }
     let look = neri_px::look::Look::load("view");
+    neri_monitor_core::i18n::set(&std::env::var("NERI_MONITOR_LANG").unwrap_or_else(|_| look.lang.clone()));
     app::run(look);
 }
 
@@ -24,15 +25,21 @@ fn shot(args: &[String]) -> i32 {
     let mut out = std::path::PathBuf::from("shots");
     let mut only: Vec<String> = vec![];
     let mut light: Option<bool> = None;
+    let mut lang: Option<String> = None;
+    let mut audit = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "-o" => out = it.next().map(std::path::PathBuf::from).unwrap_or(out),
             "--theme" => light = it.next().map(|m| m == "light"),
+            "--lang" => lang = it.next().cloned(),
+            "--audit" => audit = true,
             other => only.push(other.to_lowercase()),
         }
     }
     let mut look = neri_px::look::Look::load_mode("view", light);
+    neri_monitor_core::i18n::set(lang.as_deref().unwrap_or(&look.lang));
+    neri_monitor_core::i18n::audit(audit);
     look.animations = false;
     let _ = std::fs::create_dir_all(&out);
     let mut m = model::M::bare(look.clone());
@@ -72,7 +79,7 @@ fn shot(args: &[String]) -> i32 {
                 buf = vec![0u32; (w * tall) as usize];
                 m.h = tall;
             }
-            let mut ui = model::Ui { cv: gfx::Canvas::new(&mut buf, w, if pass == 0 { h } else { tall }), f: &mut fonts, ic: &mut ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: true, tr: |s| s };
+            let mut ui = model::Ui { cv: gfx::Canvas::new(&mut buf, w, if pass == 0 { h } else { tall }), f: &mut fonts, ic: &mut ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: true, tr: neri_monitor_core::i18n::tr };
             model::draw(&mut ui, &mut m);
         }
         m.h = h;
@@ -83,6 +90,9 @@ fn shot(args: &[String]) -> i32 {
         let path = out.join(format!("{slug}.png"));
         let _ = image::save_buffer(&path, &rgba, w as u32, tall as u32, image::ColorType::Rgba8);
         println!("{}", path.display());
+    }
+    for k in neri_monitor_core::i18n::take_missed() {
+        println!("no translation: {k:?}");
     }
     0
 }

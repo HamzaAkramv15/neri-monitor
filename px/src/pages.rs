@@ -8,8 +8,19 @@ use neri_monitor_core::neri::{Problem, St};
 use neri_monitor_core::procact::{self as pa, Action};
 use neri_px::ui::Tone;
 
+use neri_monitor_core::i18n::{tr, tr_about, trf};
+use neri_monitor_core::classify;
+use neri_monitor_core::data::ProcInfo;
+use neri_monitor_core::knowledge::Kind;
+use neri_monitor_core::proclist::{self, KindFilter, SortBy};
+use neri_monitor_core::words;
+
 use crate::kit::*;
 use crate::model::{Act, Fx, Ui, M};
+
+fn words_bytes(n: u64) -> String {
+    tr_about(&level::bytes_words(n))
+}
 
 fn sev_mood(s: Sev) -> Mood {
     match s {
@@ -70,19 +81,15 @@ fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     if let Some(f) = &m.health {
         if !matches!(f.health, Err(Problem::NoNemo)) {
             let (sev, line) = health_line(f);
-            let b = vec![B::Row(format!("Desktop: {line}"), if sev != Sev::Good { "open ›".into() } else { String::new() }, Act::Tab(1), false, sev_mood(sev))];
+            let b = vec![B::Row(trf("Desktop: {}", &[&line]), if sev != Sev::Good { "open ›".into() } else { String::new() }, Act::Tab(1), false, sev_mood(sev))];
             y += card(ui, x, y, w, &b) + GAP;
         }
     }
     let sev = worst(&m.findings);
     let sc = score(&m.findings);
-    let (head, sub) = match sev {
-        Sev::Good => ("Your computer is healthy", "Everything we looked at is in a normal range."),
-        Sev::Note => ("Your computer is doing fine", "A couple of small things are worth knowing about."),
-        Sev::Warn => ("Your computer needs a little care", "Something is outside the normal range. It is easy to fix."),
-        Sev::Bad => ("Your computer needs attention", "One thing needs action soon. The check-up shows what to do."),
-    };
-    y += hero(ui, x, y, w, sc, sev_mood(sev), head, sub, vec![("Why is it slow?".into(), Act::Ask(0), Tone::Primary, true), ("Open the check-up".into(), Act::Tab(13), Tone::Plain, true)]);
+    let verdict = neri_monitor_core::diagnostics::verdict(&m.findings);
+    let (head, sub) = (tr(verdict.head).to_string(), words::verdict_sub(&verdict));
+    y += hero(ui, x, y, w, sc, sev_mood(sev), &head, &sub, vec![("Why is it slow?".into(), Act::Ask(0), Tone::Primary, true), ("Open the check-up".into(), Act::Tab(13), Tone::Plain, true)]);
     let mem = if s.mem_total > 0 { s.mem_used as f32 * 100.0 / s.mem_total as f32 } else { 0.0 };
     let disk = s.disks.iter().find(|d| d.mount == "/").or_else(|| s.disks.first());
     let dused = disk.map(|d| 100.0 - d.avail as f32 * 100.0 / d.total.max(1) as f32).unwrap_or(0.0);
@@ -90,11 +97,15 @@ fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     let cpu = s.cpu_total / 100.0;
     let h_cpu: Vec<f32> = m.hist.cpu.iter().cloned().collect();
     let h_mem: Vec<f32> = m.hist.mem.iter().cloned().collect();
+    let memv = words::memory_verdict(&s, &m.hist);
+    let mem_mood = sev_mood(memv.sev);
+    let rate_bytes = |n: u64| level::rate(n);
     let ts = vec![
-        Tile { icon: "bolt", name: "speed".into(), big: format!("{:.0}", s.cpu_total), unit: "%".into(), sub: format!("{}: the processor is {} busy.", words(cpu, "calm", "busy", "maxed"), if cpu < 0.4 { "barely" } else if cpu < 0.8 { "fairly" } else { "very" }), frac: cpu, mood: load_mood(s.cpu_total, 60.0, 85.0), hist: h_cpu, act: Act::Tab(3) },
-        Tile { icon: "tile", name: "memory".into(), big: format!("{mem:.0}"), unit: "%".into(), sub: format!("{} of {} in use.", level::bytes_words(s.mem_used), level::bytes_words(s.mem_total)), frac: mem / 100.0, mood: load_mood(mem, 75.0, 90.0), hist: h_mem, act: Act::Tab(3) },
-        Tile { icon: "folder", name: "storage".into(), big: format!("{dused:.0}"), unit: "% full".into(), sub: format!("{} free on the main disk.", disk.map(|d| level::bytes_words(d.avail)).unwrap_or_default()), frac: dused / 100.0, mood: load_mood(dused, 82.0, 92.0), hist: vec![], act: Act::Tab(8) },
-        Tile { icon: "send", name: "internet".into(), big: if net > 100_000 { level::rate(net).split(' ').next().unwrap_or("0").to_string() } else { "0".into() }, unit: if net > 100_000 { level::rate(net).split(' ').nth(1).unwrap_or("").to_string() } else { "quiet".into() }, sub: format!("{} down, {} up.", level::rate(s.net_rx_bps), level::rate(s.net_tx_bps)), frac: (net as f32 / 5e6).min(1.0), mood: Mood::Info, hist: vec![], act: Act::Tab(9) },
+        Tile { icon: "bolt", name: tr("Speed").into(), big: format!("{:.0}", s.cpu_total), unit: "%".into(), sub: trf("The processor is {}: it is using {} of its power.", &[tr(words::load_word(s.cpu_total).0), &format!("{:.0}%", s.cpu_total)]), frac: cpu, mood: load_mood(s.cpu_total, 60.0, 85.0), hist: h_cpu, act: Act::Tab(3) },
+        // the colour of the memory tile comes from the shared verdict, never from how full the memory looks
+        Tile { icon: "tile", name: tr("Memory").into(), big: format!("{mem:.0}"), unit: "%".into(), sub: trf("{} of {} in use.", &[&metric::bytes(s.mem_used as f64), &metric::bytes(s.mem_total as f64)]), frac: mem / 100.0, mood: mem_mood, hist: h_mem, act: Act::Tab(3) },
+        Tile { icon: "folder", name: tr("Storage").into(), big: format!("{dused:.0}"), unit: tr("% full").into(), sub: trf("{} still free on your drive.", &[&tr_about(&disk.map(|d| level::bytes_words(d.avail)).unwrap_or_default())]), frac: dused / 100.0, mood: load_mood(dused, 82.0, 92.0), hist: vec![], act: Act::Tab(8) },
+        Tile { icon: "send", name: tr("Internet").into(), big: if net > 100_000 { level::rate(net).split(' ').next().unwrap_or("0").to_string() } else { "0".into() }, unit: if net > 100_000 { level::rate(net).split(' ').nth(1).unwrap_or("").to_string() } else { tr("Quiet").into() }, sub: if s.net_rx_bps > 100_000 { trf("Downloading {}.", &[&rate_bytes(s.net_rx_bps)]) } else { tr("Hardly any internet traffic right now.").to_string() }, frac: (net as f32 / 5e6).min(1.0), mood: Mood::Info, hist: vec![], act: Act::Tab(9) },
     ];
     y += tiles(ui, x, y, w, &ts);
     // what to look at
@@ -130,7 +141,7 @@ fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
     v.sort_by(|a, b| b.1 .1.cmp(&a.1 .1));
     let mut c2 = vec![B::Hi("tile", "Most memory".into())];
     for (n, (_, mem)) in v.iter().take(5) {
-        c2.push(B::Kv(n.clone(), level::bytes_words(*mem), Mood::Plain));
+        c2.push(B::Kv(n.clone(), words_bytes(*mem), Mood::Plain));
     }
     columns(ui, x, y, w, &[c1], &[c2])
 }
@@ -138,14 +149,14 @@ fn overview(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
 fn health_line(f: &neri_monitor_core::neri::Fetched) -> (Sev, String) {
     match &f.health {
         Err(p) => (Sev::Note, p.say()),
-        Ok(h) if h.findings.is_empty() => (Sev::Good, "the desktop reports no problems.".into()),
+        Ok(h) if h.findings.is_empty() => (Sev::Good, tr("the desktop reports no problems.").into()),
         Ok(h) => {
             let worst = h.findings.iter().map(|x| x.sev).max().map(|s| match s {
                 neri_monitor_core::neri::Sev::Error => Sev::Bad,
                 neri_monitor_core::neri::Sev::Warning => Sev::Warn,
                 _ => Sev::Note,
             });
-            (worst.unwrap_or(Sev::Note), format!("{} thing(s) to look at: {}", h.findings.len(), h.findings[0].what))
+            (worst.unwrap_or(Sev::Note), trf("{} thing(s) to look at: {}", &[&h.findings.len().to_string(), &h.findings[0].what]))
         }
     }
 }
@@ -201,28 +212,106 @@ fn health(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
 
 // ---------------------------------------------------------------- processes
 
-fn processes(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
-    let y = title(ui, x, y, w, "Processes", "The programs running now, busiest first. Pick one to see what it is and what you can do with it.");
-    let Some(s) = m.snap.clone() else { return y };
-    let mut by: Vec<&neri_monitor_core::data::ProcInfo> = s.procs.iter().collect();
-    by.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(b.mem.cmp(&a.mem)));
-    let mut list = vec![B::Hi("term", format!("{} processes · bar = share of the processor and of memory", by.len()))];
-    for p in by.iter().take(40) {
-        let sel = m.sel == Some(p.pid as usize);
-        list.push(B::Proc(format!("{} ({})", p.name, p.pid), p.cpu, metric::bytes(p.mem as f64), (p.mem as f32 / s.mem_total.max(1) as f32 * 8.0).min(1.0), Act::Pick(p.pid as usize), sel));
+/// what the Processes page lists: applications or single processes, after the class chip and the sort
+pub struct ProcView {
+    /// (shown name, pid of the lead process, processes in it, processor %, memory, class)
+    pub rows: Vec<ProcRow>,
+    /// how many of each class (before the chip), applications or single processes as the page shows them
+    pub counts: std::collections::HashMap<KindFilter, usize>,
+}
+
+pub struct ProcRow {
+    pub name: String,
+    pub pid: u32,
+    pub count: usize,
+    pub cpu: f32,
+    pub mem: u64,
+    pub kind: Kind,
+}
+
+pub fn proc_view(procs: &[ProcInfo], grouped: bool, kind: Option<KindFilter>, sort: SortBy) -> ProcView {
+    let all: Vec<&ProcInfo> = procs.iter().collect();
+    let mut counts: std::collections::HashMap<KindFilter, usize> = Default::default();
+    let mut rows = vec![];
+    if grouped {
+        let mut g = proclist::group_by_app(&all, &|p| classify::classify_cached(p));
+        counts = proclist::counts_of_groups(&g);
+        if let Some(k) = kind {
+            g.retain(|x| KindFilter::of(x.class.kind) == k);
+        }
+        proclist::sort_groups(&mut g, sort);
+        for x in g {
+            rows.push(ProcRow { name: x.app.clone(), pid: x.lead.pid, count: x.count, cpu: x.cpu, mem: x.mem, kind: x.class.kind });
+        }
+    } else {
+        let mut v: Vec<(&ProcInfo, Kind)> = all.iter().map(|p| (*p, classify::classify_cached(p).kind)).collect();
+        for (_, k) in &v {
+            *counts.entry(KindFilter::of(*k)).or_default() += 1;
+        }
+        if let Some(f) = kind {
+            v.retain(|(_, k)| KindFilter::of(*k) == f);
+        }
+        let mut ps: Vec<&ProcInfo> = v.iter().map(|x| x.0).collect();
+        proclist::sort_procs(&mut ps, sort);
+        for p in ps {
+            let k = v.iter().find(|x| x.0.pid == p.pid).map(|x| x.1).unwrap_or(Kind::Unknown);
+            rows.push(ProcRow { name: p.name.clone(), pid: p.pid, count: 1, cpu: p.cpu, mem: p.mem, kind: k });
+        }
     }
-    let mut cards = vec![];
+    ProcView { rows, counts }
+}
+
+fn processes(ui: &mut Ui, m: &mut M, x: i32, y: i32, w: i32) -> i32 {
+    let y = title(ui, x, y, w, &tr("Processes"), &tr("The programs running now, busiest first. Pick one to see what it is and what you can do with it."));
+    let Some(s) = m.snap.clone() else { return y };
+    let view = proc_view(&s.procs, m.p_group, m.p_kind, m.p_sort);
+    // the controls: fold into applications, the sort, the class chips
+    let total: usize = view.counts.values().sum();
+    let chip = |label: String, on: bool, id: &'static str| (label, Act::Btn(id), if on { Tone::Primary } else { Tone::Plain }, true);
+    let mut ctl = vec![
+        chip(tr(if m.p_group { "Applications" } else { "One by one" }).to_string(), true, "p_group"),
+        chip(trf("Sorted by {}", &[tr(match m.p_sort { SortBy::Cpu => "processor", SortBy::Memory => "memory", SortBy::Name => "name" })]), false, "p_sort"),
+    ];
+    let chips_def: [(Option<KindFilter>, &'static str); 4] = [(None, "p_k_all"), (Some(KindFilter::Apps), "p_k_apps"), (Some(KindFilter::System), "p_k_sys"), (Some(KindFilter::Helpers), "p_k_help")];
+    let mut chips_row = vec![];
+    for (k, id) in chips_def {
+        let n = match k { None => total, Some(k) => view.counts.get(&k).copied().unwrap_or(0) };
+        let label = match k { None => tr("All").to_string(), Some(k) => tr(k.label()).to_string() };
+        chips_row.push(chip(format!("{label} ({n})"), m.p_kind == k, id));
+    }
+    let controls = vec![B::Btns(std::mem::take(&mut ctl)), B::Btns(chips_row)];
+    let mut list = vec![B::Hi("term", trf("{} {} · bar = share of the processor and of memory", &[&view.rows.len().to_string(), tr(if m.p_group { "applications" } else { "processes" })]))];
+    for r in view.rows.iter().take(40) {
+        let sel = m.sel == Some(r.pid as usize);
+        let name = if r.count > 1 { format!("{} ×{}", r.name, r.count) } else if m.p_group { r.name.clone() } else { format!("{} ({})", r.name, r.pid) };
+        list.push(B::Proc(name, r.cpu, metric::bytes(r.mem as f64), (r.mem as f32 / s.mem_total.max(1) as f32 * 8.0).min(1.0), Act::Pick(r.pid as usize), sel));
+    }
+    let mut cards = vec![controls];
     if let Some(p) = m.sel.and_then(|pid| s.procs.iter().find(|p| p.pid as usize == pid)) {
         let info = neri_monitor_core::knowledge::describe(p);
+        let row = view.rows.iter().find(|r| r.pid == p.pid);
+        let n = row.map(|r| r.count).unwrap_or(1);
+        let class = classify::classify_cached(p);
         let protected = info.safety == neri_monitor_core::knowledge::Safety::Never;
         let mine = pa::my_uid();
-        let act = |a: Action, label: &str, id: &'static str| -> (String, Act, Tone, bool) { (label.to_string(), Act::Btn(id), if a == Action::ForceEnd { Tone::Danger } else { Tone::Plain }, pa::check(a, p.pid, std::process::id(), pa::owner_of(p.pid), mine, protected).is_ok()) };
+        // an action works on ONE process: a whole application is acted on one by one, never by accident
+        let single = n <= 1;
+        let act = |a: Action, label: &str, id: &'static str| -> (String, Act, Tone, bool) { (tr(label).to_string(), Act::Btn(id), if a == Action::ForceEnd { Tone::Danger } else { Tone::Plain }, single && pa::check(a, p.pid, std::process::id(), pa::owner_of(p.pid), mine, protected).is_ok()) };
         let btns = vec![act(Action::End, "End", "p_end"), act(Action::Pause, "Pause", "p_pause"), act(Action::Resume, "Resume", "p_resume"), act(Action::Nice(10), "Lower priority", "p_nice"), act(Action::ForceEnd, "Force end", "p_kill")];
-        let mut c = vec![B::H(format!("{} · pid {}", p.name, p.pid)), B::T(info.beginner.clone(), Mood::Plain), B::Kv("Memory".into(), level::bytes_words(p.mem), Mood::Plain), B::Kv("Processor".into(), format!("{:.0} %", p.cpu), Mood::Plain), B::Kv("Owner".into(), p.user.clone(), Mood::Plain), B::Kv("Can I close it?".into(), info.safety.label().into(), if protected { Mood::Bad } else { Mood::Plain }), B::Gap(4), B::Btns(btns)];
-        if protected {
-            c.push(B::T(pa::Refusal::Protected.text().into(), Mood::Warn));
+        let head = if n > 1 { trf("{} · {} processes", &[&row.map(|r| r.name.clone()).unwrap_or_default(), &n.to_string()]) } else { format!("{} · pid {}", p.name, p.pid) };
+        let (cpu, mem) = row.map(|r| (r.cpu, r.mem)).unwrap_or((p.cpu, p.mem));
+        let mut c = vec![B::H(head), B::T(tr(&info.beginner).to_string(), Mood::Plain), B::Kv(tr("Kind").into(), format!("{} · {}", tr(class.kind.label()), tr(class.confidence.label())), Mood::Plain), B::Kv(tr("Memory").into(), level::bytes_words(mem), Mood::Plain), B::Kv(tr("Processor").into(), format!("{cpu:.0} %"), Mood::Plain), B::Kv(tr("Owner").into(), p.user.clone(), Mood::Plain), B::Kv(tr("Can I close it?").into(), tr(info.safety.label()).to_string(), if protected { Mood::Bad } else { Mood::Plain })];
+        if let Some(e) = class.evidence.first() {
+            c.push(B::T(tr(e).to_string(), Mood::Dim));
+        }
+        c.push(B::Gap(4));
+        c.push(B::Btns(btns));
+        if !single {
+            c.push(B::T(tr("This is a whole application. To end part of it, switch to \"One by one\" and pick the process.").to_string(), Mood::Dim));
+        } else if protected {
+            c.push(B::T(tr(pa::Refusal::Protected.text()).to_string(), Mood::Warn));
         } else if let Err(e) = pa::check(Action::End, p.pid, std::process::id(), pa::owner_of(p.pid), mine, false) {
-            c.push(B::T(e.text().into(), Mood::Dim));
+            c.push(B::T(tr(e.text()).to_string(), Mood::Dim));
         }
         cards.push(c);
     }
@@ -460,6 +549,15 @@ pub fn button(m: &mut M, id: &'static str) {
         }
     };
     match id {
+        "p_group" => {
+            m.p_group = !m.p_group;
+            m.sel = None;
+        }
+        "p_sort" => m.p_sort = m.p_sort.next(),
+        "p_k_all" | "p_k_apps" | "p_k_sys" | "p_k_help" => {
+            m.p_kind = match id { "p_k_apps" => Some(KindFilter::Apps), "p_k_sys" => Some(KindFilter::System), "p_k_help" => Some(KindFilter::Helpers), _ => None };
+            m.sel = None;
+        }
         "p_end" => run(m, Action::End, "End"),
         "p_pause" => run(m, Action::Pause, "Pause"),
         "p_resume" => run(m, Action::Resume, "Resume"),
@@ -495,5 +593,32 @@ pub fn button(m: &mut M, id: &'static str) {
             m.fx.push(Fx::Spawn("neri-monitor".into(), vec![("NERI_MONITOR_TAB".into(), tab.into())]));
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(pid: u32, app: &str, cpu: f32, mem: u64) -> ProcInfo {
+        ProcInfo { pid, name: format!("{app}{pid}"), exe: "/usr/bin/x".into(), app: app.into(), cpu, mem, ..Default::default() }
+    }
+
+    #[test]
+    fn the_processes_page_folds_sorts_and_counts() {
+        let procs = vec![p(1, "Web", 1.0, 10), p(2, "Web", 2.0, 500), p(3, "Clock", 9.0, 5)];
+        let g = proc_view(&procs, true, None, SortBy::Cpu);
+        assert_eq!(g.rows.len(), 2, "two applications");
+        assert_eq!(g.rows[0].name, "Clock", "busiest first");
+        assert_eq!(g.rows[1].count, 2);
+        assert_eq!(g.rows[1].mem, 510);
+        assert_eq!(g.counts.values().sum::<usize>(), 2);
+        let one = proc_view(&procs, false, None, SortBy::Memory);
+        assert_eq!(one.rows.len(), 3);
+        assert_eq!(one.rows[0].pid, 2);
+        // a class chip that nothing matches leaves an empty list but keeps the counts to choose from
+        let none = proc_view(&procs, true, Some(KindFilter::CommandLine), SortBy::Cpu);
+        assert!(none.rows.is_empty() || none.rows.iter().all(|r| KindFilter::of(r.kind) == KindFilter::CommandLine));
+        assert_eq!(none.counts.values().sum::<usize>(), 2);
     }
 }

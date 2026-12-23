@@ -280,7 +280,7 @@ impl App {
             unsafe { std::slice::from_raw_parts_mut(out_ptr, out_len) }
         };
         {
-            let mut ui = Ui { cv: Canvas::new(buf, w, h), f: &mut self.fonts, ic: &mut self.icons, t: self.v.look.theme, zones: vec![], ptr: self.v.ptr, down: self.press_act.is_some(), anim: false, blink: true, tr: |s| s };
+            let mut ui = Ui { cv: Canvas::new(buf, w, h), f: &mut self.fonts, ic: &mut self.icons, t: self.v.look.theme, zones: vec![], ptr: self.v.ptr, down: self.press_act.is_some(), anim: false, blink: true, tr: neri_monitor_core::i18n::tr };
             self.reader.begin();
             crate::model::draw(&mut ui, &mut self.v);
             self.zones = std::mem::take(&mut ui.zones);

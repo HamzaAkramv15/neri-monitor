@@ -6,9 +6,9 @@ Decision (owner, 2026-12-22): the egui front-end (`src/`, crate `neri-monitor`) 
 
 | Page | egui (`src/ui/`) | px (`px/src/pages.rs`) | Gap |
 |---|---|---|---|
-| Overview | 564 lines: verdict + reasons, 4 tiles with "Why?", sparklines, top programs linking to Processes, Neri desktop findings card, 3 views | verdict, tiles, top programs, first findings; one level only | levels 2 and 3, "Why?", links into Processes, sparklines |
+| Overview | 564 lines: verdict + reasons, 4 tiles with "Why?", sparklines, top programs linking to Processes, Neri desktop findings card, 3 views | DONE in step 3: verdict sentence and memory colour from `core::words`, tiles, top programs, desktop line; en/ru/pt-BR | levels 2 and 3, "Why?" per tile, links into Processes |
 | Health (Check-up) | 511: checks, desktop findings with doctor rows, snooze, snapshots, report export, "Show me in" | basic list of findings | doctor rows, snooze, restore, report, "Show me" |
-| Processes | 1200: grouped/flat table, search, sort, class filters (app/system/service/helper/CLI/unknown), classification evidence, package owner, lineage, PSS, I/O, columns by level, actions with a policy | top 40 by processor, selection card, 5 actions with the policy | grouping, search, sort, filters, evidence, columns, per-process history |
+| Processes | 1200: grouped/flat table, search, sort, class filters (app/system/service/helper/CLI/unknown), classification evidence, package owner, lineage, PSS, I/O, columns by level, actions with a policy | DONE in step 3: applications or one by one, class chips, sort, class and evidence in the card, 5 actions (one process at a time) with the policy; en/ru/pt-BR | text search, per-column sort, package owner, lineage, I/O, per-process history |
 | Performance | 493 + Graphics 265: six tabs (CPU per core, memory, graphics, storage, network, power and heat) | one page of summary cards | tabs, per-core, graphics devices, power and heat detail |
 | Details | 161: every reading with id and source | list | filter by group |
 | Timeline | 276: what changed, events on one axis | list of changes | axis chart |
@@ -22,7 +22,7 @@ Decision (owner, 2026-12-22): the egui front-end (`src/`, crate `neri-monitor`) 
 | Diagnostics | 691: all checks, readings and where each comes from | not drawn | whole page |
 | Settings (prefs) | 147 | record switch, keep days | host for the network test |
 | Glossary window, 3 views (1 2 3), gauges, line charts, tables | `widgets.rs`, `table.rs`, `glossary.rs` | `kit.rs` has cards, bars and rows; no table, no line chart, no glossary | widgets |
-| Languages | English keys + ru and pt-BR tables (`i18n*.rs`, 930 entries each) | English only, no tables | now shared from `core` |
+| Languages | English keys + ru and pt-BR tables (`i18n*.rs`, 930 entries each) | Overview and Processes translated (`ui.tr` is the core table); other pages still English | translate each page as it is brought up |
 | Screen reader names, keyboard | egui accesskit | `a11y` feature of neri-px | check per page |
 
 `--collect` (the background recorder) lives in `src/main.rs`; px must take it over before the egui crate goes.
